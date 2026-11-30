@@ -9,10 +9,10 @@ const defaut = () => JSON.parse(JSON.stringify(REGLAGES_DEFAUT));
 test('les valeurs par défaut redonnent exactement les chiffres d\'origine', () => {
   appliquerReglages(defaut());
   assert.equal(reglagesModifies(), false);
-  assert.deepEqual([DIFFICULTES.facile.pv, DIFFICULTES.normal.vies, DIFFICULTES.difficile.compte], [0.75, 20, 15]);
-  assert.deepEqual([DIFFICULTES.prestige1.pv, DIFFICULTES.prestige1.nombre, DIFFICULTES.prestige1.gain, DIFFICULTES.prestige1.vies, DIFFICULTES.prestige1.compte], [1.3, 1.1, 1.25, 10, 14]);
-  assert.equal(DIFFICULTES.prestige10.vies, 5);
-  assert.equal(DIFFICULTES.prestige10.compte, 8);
+  assert.deepEqual([DIFFICULTES.facile.pv, DIFFICULTES.normal.vies, DIFFICULTES.difficile.compte], [0.75, 20, 30]);
+  assert.deepEqual([DIFFICULTES.prestige1.pv, DIFFICULTES.prestige1.nombre, DIFFICULTES.prestige1.gain, DIFFICULTES.prestige1.vies, DIFFICULTES.prestige1.compte], [2.39, 1.1, 1.25, 9, 29]);
+  assert.equal(DIFFICULTES.prestige10.vies, 1);
+  assert.equal(DIFFICULTES.prestige10.compte, 20);
 });
 
 test('modifier Difficile et la formule change la partie, puis tout se rétablit', () => {
@@ -26,7 +26,7 @@ test('modifier Difficile et la formule change la partie, puis tout se rétablit'
   assert.equal(DIFFICULTES.prestige2.pv, Math.round(1.6 * 1.25 ** 2 * 100) / 100);
   appliquerReglages(defaut());
   assert.equal(reglagesModifies(), false);
-  assert.equal(nouvellePartie('prairie', 'difficile').multPV, 1.1);
+  assert.equal(nouvellePartie('prairie', 'difficile').multPV, 1.7);
 });
 
 test('les réglages illisibles ou absurdes retombent sur les valeurs du dépôt', () => {
@@ -40,5 +40,5 @@ test('les réglages illisibles ou absurdes retombent sur les valeurs du dépôt'
 test('le calcul d\'un prestige suit la formule', () => {
   const f = { ...REGLAGES_DEFAUT.prestige, pvBase: 2, pvFacteur: 1.5 };
   assert.equal(calculerPrestige(f, 2).pv, 4.5);
-  assert.equal(calculerPrestige(f, 20).compte, 8);
+  assert.equal(calculerPrestige(f, 20).compte, 20);
 });

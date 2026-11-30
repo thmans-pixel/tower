@@ -4,7 +4,7 @@ export const DIFFICULTES = { facile: {}, normal: {}, difficile: {} };
 /** Les trois difficultés d'origine : seules à avoir des records partagés (hall of fame, labyrinthe, code de transfert). */
 export const ORDRE_DIFFICULTES = ['facile', 'normal', 'difficile'];
 
-// Prestiges (spec 022) : après Difficile, chaque niveau gonfle les PV (× 1,18 par niveau) et l'effectif (+ 10 % par niveau),
+// Prestiges (spec 022) : après Difficile, chaque niveau gonfle les PV (× 1,33 par niveau, spec 025) et l'effectif (+ 10 % par niveau),
 // retire des vies, raccourcit l'attente entre les vagues. Le dernier est « tout juste possible ».
 export const NB_PRESTIGES = 10;
 export const ORDRE_PRESTIGES = [];
@@ -16,13 +16,13 @@ export const estPrestige = (d) => !!(DIFFICULTES[d] && DIFFICULTES[d].prestige);
 const CHAMPS = ['pv', 'or', 'vies', 'compte'];
 export const REGLAGES_DEFAUT = {
   base: {
-    facile:    { pv: 0.75, or: 1.3, vies: 30, compte: 24 },
-    normal:    { pv: 1,    or: 1,   vies: 20, compte: 18 },
-    difficile: { pv: 1.1,  or: 1,   vies: 10, compte: 15 },   // spec 010
+    facile:    { pv: 0.75, or: 1.3, vies: 30, compte: 60 },
+    normal:    { pv: 1.2,  or: 1,   vies: 20, compte: 40 },
+    difficile: { pv: 1.7,  or: 1,   vies: 10, compte: 30 },   // spec 025
   },
   // PV = pvBase × pvFacteur^k ; effectif = 1 + nombrePas k ; or des monstres = 1 + gainPas k ;
   // vies = max(viesMin, viesDepart − ⌊k / viesPas⌋) ; attente = max(compteMin, compteDepart − k).
-  prestige: { pvBase: 1.1, pvFacteur: 1.18, nombrePas: 0.1, gainPas: 0.25, viesDepart: 10, viesPas: 2, viesMin: 5, compteDepart: 15, compteMin: 8 },
+  prestige: { pvBase: 1.8, pvFacteur: 1.33, nombrePas: 0.1, gainPas: 0.25, viesDepart: 10, viesPas: 1, viesMin: 1, compteDepart: 30, compteMin: 20 },
 };
 const arr = (x) => Math.round(x * 100) / 100;
 let actifs = JSON.parse(JSON.stringify(REGLAGES_DEFAUT));

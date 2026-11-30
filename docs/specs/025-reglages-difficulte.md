@@ -15,7 +15,15 @@ seulement après des heures d'optimisation des tours), avec une page pour modifi
   n'est pas proposé ; un bandeau rouge rappelle les réglages d'essai.
 - Tests : `tests/reglages.test.js`.
 
-## Lot 2 (à valider)
-Nouveaux chiffres. Proposition faite : Normal × 1,15 ; Difficile × 1,6 avec 8 vies ; prestiges 1,6 × 1,25^k ; or inchangé ;
-règles du hall (`regles.json`) montées d'une version. Thibault règle avec la page, puis donne le JSON ; contrôle par
-`npm run simulate`.
+## Lot 2 (fait, 2026-11-30) : chiffres réglés par Thibault avec la page
+| | PV × | Vies | Attente (s) | Or de départ × |
+|---|---|---|---|---|
+| Facile | 0,75 | 30 | 60 | 1,3 |
+| Normal | 1,2 | 20 | 40 | 1 |
+| Difficile | 1,7 | 10 | 30 | 1 |
+
+Prestiges : PV = 1,8 × 1,33^k (P1 2,39 ; P5 7,5 ; P10 31), effectif + 10 % par niveau, or des monstres + 25 % par niveau,
+vies = max(1, 10 − k) (P1 9 … P9 et P10 1), attente = max(20, 30 − k).
+`tools/hall/regles.json` : vies maximales des prestiges alignées (9 à 1) ; la version des règles reste 1.
+Joueur automatique (30 tours) : Prairie, Facile gagne (30 vies), Normal perd vague 18, Difficile vague 8, P1 vague 6 ;
+Désert, Normal vague 10, Difficile 5. Les tests d'équilibre visent donc Facile pour « gagne » et Normal pour « tient jusqu'à la vague N ».

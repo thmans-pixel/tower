@@ -72,7 +72,7 @@ test('vagues : préparation, lancement, compte à rebours, bonus d’appel antic
   assert.equal(peutAppeler(s), false, 'pas d’appel pendant qu’une vague arrive');
   while (s.lancement) avancer(s);
   assert.equal(s.ennemis.length, 8);
-  assert.equal(s.compte, COMPTE_VAGUE);
+  assert.equal(s.compte, s.compteVague);
   tours(s, 60 * 4);
   const bonus = bonusAppel(s);
   assert.ok(bonus > 0);
@@ -86,7 +86,7 @@ test('le compte à rebours lance seul la vague suivante', () => {
   const s = nouvellePartie('prairie');
   appelerVague(s);
   while (s.lancement) avancer(s);
-  tours(s, Math.ceil(COMPTE_VAGUE * 60) + 2);
+  tours(s, Math.ceil(s.compteVague * 60) + 2);
   assert.equal(s.vague, 2);
 });
 
@@ -155,9 +155,9 @@ test('la logique est rejouable : mêmes actions, même résultat', () => {
   assert.deepEqual(jouer({ presse: true }), jouer({ presse: true }));
 });
 
-test('équilibre : le joueur automatique prudent gagne la Prairie, sans tour on perd', () => {
-  const r = jouer();
-  assert.equal(r.fin, 'victoire');
+test('équilibre : le joueur automatique prudent gagne la Prairie en Facile, tient en Normal jusqu’à la vague 14 (spec 025), sans tour on perd', () => {
+  assert.equal(jouer({ difficulte: 'facile' }).fin, 'victoire');
+  assert.ok(jouer().vague >= 14);
   const s = nouvellePartie('prairie');
   appelerVague(s);
   for (let i = 0; i < 60 * 60 * 20 && !s.fin; i++) { avancer(s); vider(s); if (!s.lancement && s.compte !== null) appelerVague(s); }
