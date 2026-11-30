@@ -44,7 +44,7 @@ test('des renforts sur le tronçon commun bloquent les ennemis des deux routes',
   assert.deepEqual([...bloques].sort(), [0, 1]);
 });
 
-test('équilibre : le joueur automatique prudent gagne le Désert en Normal', () => {
-  const r = jouer({ carte: 'desert', max: 60 * 60 * 40 });
-  assert.equal(r.fin, 'victoire');
+test('équilibre : le joueur automatique prudent gagne le Désert en Facile ; en Normal (spec 025) il tient au moins 8 vagues', () => {
+  assert.equal(jouer({ carte: 'desert', difficulte: 'facile', max: 60 * 60 * 40 }).fin, 'victoire');
+  assert.ok(jouer({ carte: 'desert', max: 60 * 60 * 40 }).vague >= 8);
 });

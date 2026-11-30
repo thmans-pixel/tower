@@ -11,11 +11,11 @@ test('difficultés : vies, or de départ, PV des ennemis et compte à rebours', 
   assert.deepEqual([f.vies, n.vies, d.vies], [30, 20, 10]);
   assert.deepEqual([f.or, n.or, d.or], [325, 250, 250]);
   for (const s of [f, n, d]) { appelerVague(s); for (let i = 0; i < 90; i++) avancer(s); }
-  assert.equal(f.ennemis[0].pvMax, n.ennemis[0].pvMax * 0.75);
-  assert.ok(Math.abs(d.ennemis[0].pvMax - n.ennemis[0].pvMax * 1.1) < 1e-9);
+  assert.equal(f.ennemis[0].pvMax, n.ennemis[0].pvMax * 0.75 / 1.2);
+  assert.ok(Math.abs(d.ennemis[0].pvMax - n.ennemis[0].pvMax * 1.7 / 1.2) < 1e-9);
   for (const s of [f, d]) while (s.lancement) avancer(s);
-  assert.equal(f.compte, 24);
-  assert.equal(d.compte, 15);
+  assert.equal(f.compte, 60);
+  assert.equal(d.compte, 30);
   assert.throws(() => nouvellePartie('prairie', 'extrême'));
   assert.equal(Object.keys(DIFFICULTES).filter((k) => !DIFFICULTES[k].prestige).length, 3);
 });
@@ -61,7 +61,6 @@ test('relire une sauvegarde abîmée ou d’une autre forme ne casse rien', () =
 test('équilibre : Facile plus large que Normal, Difficile plus dur', () => {
   const f = jouer({ difficulte: 'facile' }), n = jouer(), d = jouer({ difficulte: 'difficile' });
   assert.equal(f.fin, 'victoire');
-  assert.equal(n.fin, 'victoire');
-  assert.ok(f.vies / 30 > n.vies / 20, 'Facile garde plus de vies (en proportion)');
-  assert.ok(d.fin === 'defaite' || d.vies / 10 < n.vies / 20, 'Difficile plus dur');
+  assert.equal(d.fin, 'defaite');
+  assert.ok(n.fin === 'defaite' && n.vague > d.vague, 'Normal tient plus longtemps que Difficile (spec 025)');
 });

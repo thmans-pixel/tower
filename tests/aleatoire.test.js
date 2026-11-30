@@ -63,9 +63,9 @@ test('le même numéro redonne la même carte ; la carte se joue dans chaque dé
   }
 });
 
-test('équilibre : le joueur automatique prudent gagne la plupart des cartes aléatoires en Normal', () => {
+test('équilibre : le joueur automatique prudent gagne la plupart des cartes aléatoires en Facile (Normal, plus dur depuis la spec 025, se perd tard)', () => {
   let victoires = 0;
   const graines = [101, 2024, 31337, 48213, 77777];
-  for (const g of graines) if (jouer({ carte: genererCarte(g, 'prairie', 20), maxTours: 25, max: 60 * 60 * 40 }).fin === 'victoire') victoires++;
+  for (const g of graines) if (jouer({ carte: genererCarte(g, 'prairie', 20), maxTours: 25, difficulte: 'facile', max: 60 * 60 * 40 }).fin === 'victoire') victoires++;
   assert.ok(victoires >= 3, `${victoires} victoires sur ${graines.length}`);
 });

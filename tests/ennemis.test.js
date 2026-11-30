@@ -27,7 +27,7 @@ test('le slime se divise en deux petits slimes à sa mort, comptés dans sa vagu
   const petits = s.ennemis.filter((e) => e.sorte === 'slime_petit');
   assert.equal(petits.length, 2);
   assert.equal(s.vivants[1], 2);
-  assert.equal(petits[0].pv, 25);
+  assert.equal(petits[0].pv, 25 * s.multPV);
   blesser(s, petits[0], 1000, 'magique', null);
   assert.equal(s.ennemis.filter((e) => e.sorte === 'slime_petit').length, 1, 'un petit slime ne se divise pas');
 });

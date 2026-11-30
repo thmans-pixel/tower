@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Réglages — Les Tours du Royaume</title>
+<style>
+  body { font: 16px system-ui, sans-serif; background: #2a1c12; color: #f3e6cf; margin: 0; padding: 20px; max-width: 980px; margin-inline: auto; }
+  h1 { font-size: 22px; } h2 { font-size: 18px; margin-top: 28px; border-bottom: 1px solid #6b4a2c; padding-bottom: 4px; }
+  table { border-collapse: collapse; width: 100%; } th, td { padding: 5px 8px; text-align: right; border-bottom: 1px solid #4a3320; }
+  th:first-child, td:first-child { text-align: left; }
+  input { width: 6em; padding: 4px; background: #1a110a; color: #fff; border: 1px solid #6b4a2c; border-radius: 4px; font: inherit; text-align: right; }
+  input.change { border-color: #ffb347; background: #3a2a10; }
+  button { padding: 8px 14px; margin: 4px 6px 4px 0; font: inherit; background: #c8892b; color: #1a110a; border: 0; border-radius: 5px; cursor: pointer; }
+  button.second { background: #5a4028; color: #f3e6cf; }
+  .etat { margin: 10px 0; padding: 8px 12px; border-radius: 5px; background: #3b2a1a; }
+  .etat.actif { background: #7a2a1a; }
+  textarea { width: 100%; height: 9em; background: #1a110a; color: #cfe8cf; border: 1px solid #6b4a2c; font: 13px monospace; }
+  small { color: #c9b48f; }
+  .calcule td { color: #d9c9a8; }
+</style>
+</head>
+<body>
+<h1>Réglages de la difficulté</h1>
+<p><small>Page d'essai (spec 025) : les chiffres sont gardés dans ce navigateur et appliqués au jeu de la même adresse.
+Tant qu'ils diffèrent de ceux du dépôt, les parties ne comptent ni pour la progression ni pour le hall of fame.
+Quand les chiffres sont bons, « Copier le JSON » et donne-le à Claude pour les inscrire dans <code>src/data/difficultes.js</code>.</small></p>
+<div id="etat" class="etat"></div>
+
+<h2>Facile, Normal, Difficile</h2>
+<table id="base"><thead><tr><th></th><th>PV ×</th><th>Or de départ ×</th><th>Vies</th><th>Attente entre vagues (s)</th></tr></thead><tbody></tbody></table>
+
+<h2>Prestiges (formule)</h2>
+<table id="formule"><tbody></tbody></table>
+
+<h2>Résultat, Prestige 1 à 10</h2>
+<table id="calcul"><thead><tr><th></th><th>PV ×</th><th>Effectif ×</th><th>Or monstres ×</th><th>Vies</th><th>Attente (s)</th></tr></thead><tbody></tbody></table>
+
+<p>
+  <button id="b-enregistrer">Enregistrer et appliquer</button>
+  <button id="b-defaut" class="second">Revenir aux valeurs du dépôt</button>
+  <button id="b-copier" class="second">Copier le JSON</button>
+  <a href="index.html" style="color:#ffb347">→ Aller jouer</a>
+</p>
+<h2>JSON</h2>
+<textarea id="json" spellcheck="false"></textarea>
+<p><button id="b-charger" class="second">Appliquer le JSON ci-dessus</button></p>
+
+<script type="module">
+import { REGLAGES_DEFAUT, reglagesValides, appliquerReglages, calculerPrestige, reglagesModifies, DIFFICULTES } from './src/data/difficultes.js';
+import { chargerReglages, enregistrerReglages, effacerReglages } from './src/ui/sauvegarde.js';
+
+const $ = (id) => document.getElementById(id);
+const NOMS = { facile: 'Facile', normal: 'Normal', difficile: 'Difficile' };
+const CH = [['pv', 0.01], ['or', 0.05], ['vies', 1], ['compte', 1]];
+const FORMULE = [
+  ['pvBase', 'PV de départ (× pour le niveau 0)', 0.01], ['pvFacteur', 'PV : facteur par niveau', 0.01],
+  ['nombrePas', 'Effectif : + par niveau', 0.01], ['gainPas', 'Or des monstres : + par niveau', 0.01],
+  ['viesDepart', 'Vies de départ', 1], ['viesPas', 'Une vie en moins tous les … niveaux', 1], ['viesMin', 'Vies minimales', 1],
+  ['compteDepart', 'Attente de départ (s)', 1], ['compteMin', 'Attente minimale (s)', 1],
+];
+let courant = reglagesValides(chargerReglages());
+
+const champ = (v, def, pas, data) => `<input type="number" step="${pas}" value="${v}" data-${data}${v !== def ? ' class="change"' : ''}>`;
+
+function dessiner() {
+  $('base').tBodies[0].innerHTML = Object.keys(courant.base).map((d) => `<tr><td>${NOMS[d]}</td>` +
+    CH.map(([c, pas]) => `<td>${champ(courant.base[d][c], REGLAGES_DEFAUT.base[d][c], pas, `d="${d}" data-c="${c}"`)}</td>`).join('') + '</tr>').join('');
+  $('formule').tBodies[0].innerHTML = FORMULE.map(([c, nom, pas]) => `<tr><td>${nom}</td><td>${champ(courant.prestige[c], REGLAGES_DEFAUT.prestige[c], pas, `f="${c}"`)}</td>` +
+    `<td><small>dépôt : ${REGLAGES_DEFAUT.prestige[c]}</small></td></tr>`).join('');
+  derive();
+}
+
+function derive() {
+  $('calcul').tBodies[0].innerHTML = Array.from({ length: 10 }, (_, i) => {
+    const x = calculerPrestige(courant.prestige, i + 1);
+    return `<tr class="calcule"><td>Prestige ${i + 1}</td><td>${x.pv}</td><td>${x.nombre}</td><td>${x.gain}</td><td>${x.vies}</td><td>${x.compte}</td></tr>`;
+  }).join('');
+  $('json').value = JSON.stringify(courant, null, 2);
+  const actif = JSON.stringify(courant) !== JSON.stringify(REGLAGES_DEFAUT);
+  $('etat').className = 'etat' + (actif ? ' actif' : '');
+  $('etat').textContent = actif ? 'Différent du dépôt. Une fois enregistré, les parties jouées avec ces chiffres ne comptent pas.' : 'Valeurs identiques à celles du dépôt.';
+}
+
+function lire() {
+  const brut = JSON.parse(JSON.stringify(courant));
+  document.querySelectorAll('input[data-d]').forEach((i) => { brut.base[i.dataset.d][i.dataset.c] = parseFloat(i.value); });
+  document.querySelectorAll('input[data-f]').forEach((i) => { brut.prestige[i.dataset.f] = parseFloat(i.value); });
+  return reglagesValides(brut);
+}
+
+document.addEventListener('input', (e) => {
+  if (!e.target.matches('input[type=number]')) return;
+  courant = lire(); derive();   // les champs ne sont pas refaits : le curseur reste en place
+  const d = e.target.dataset, def = d.d ? REGLAGES_DEFAUT.base[d.d][d.c] : REGLAGES_DEFAUT.prestige[d.f];
+  e.target.classList.toggle('change', parseFloat(e.target.value) !== def);
+});
+$('b-enregistrer').onclick = () => { courant = lire(); if (JSON.stringify(courant) === JSON.stringify(REGLAGES_DEFAUT)) effacerReglages(); else enregistrerReglages(courant); dessiner(); };
+$('b-defaut').onclick = () => { effacerReglages(); courant = reglagesValides(null); dessiner(); };
+$('b-copier').onclick = async () => { try { await navigator.clipboard.writeText($('json').value); } catch { $('json').select(); document.execCommand('copy'); } };
+$('b-charger').onclick = () => { try { courant = reglagesValides(JSON.parse($('json').value)); } catch { alert('JSON illisible.'); return; } dessiner(); };
+dessiner();
+</script>
+</body>
+</html>

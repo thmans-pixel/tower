@@ -1,5 +1,7 @@
 # Spec 022 — Prestiges
 
+> Chiffres remplacés par ceux de la spec 025 (2026-11-30) : PV 1,8 × 1,33^k, vies max(1, 10 − k), attente max(20, 30 − k).
+
 Demande de Thibault (2026-11-25) : après Facile, Normal et Difficile, des niveaux « prestige » 1, 2, 3… qui
 augmentent à chaque fois le nombre et les PV des monstres, jusqu'à un niveau tout juste possible mais très compliqué.
 

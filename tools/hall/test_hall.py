@@ -184,9 +184,9 @@ class Bornes(Base):
         self.refus({**t, 'valeur': 10, 'carte': 'aleatoire'}, 'carte')
 
     def test_prestiges(self):
-        self.refus(camp('Alice', 10, difficulte='prestige10'), 'valeur')
-        self.hall.envoyer(camp('Alice', 5, difficulte='prestige10'))
-        self.hall.envoyer(camp('Bob', 10, difficulte='prestige1'))
+        self.refus(camp('Alice', 2, difficulte='prestige10'), 'valeur')
+        self.hall.envoyer(camp('Alice', 1, difficulte='prestige10'))
+        self.hall.envoyer(camp('Bob', 9, difficulte='prestige1'))
         self.refus(camp('Alice', 5, difficulte='prestige11'), 'difficulte')
         self.assertEqual(len(self.hall.lire({'classement': 'campagne', 'carte': 'prairie', 'difficulte': 'prestige1', 'enfant': '0'})['entrees']), 1)
         t = {'pseudo': 'Alice', 'enfant': False, 'classement': 'tour', 'carte': 'prairie', 'difficulte': 'prestige3',
@@ -296,8 +296,8 @@ class Coherence(unittest.TestCase):
         with open(os.path.join(racine, 'src', 'data', 'difficultes.js'), encoding='utf-8') as f:
             src = f.read()
         for nom, vies in REGLES['difficultes'].items():
-            if nom.startswith('prestige'):   # générés par formule : vies = max(5, 10 − ⌊k/2⌋) (le test JS compare aussi les valeurs)
-                self.assertEqual(vies, max(5, 10 - int(nom[8:]) // 2), nom)
+            if nom.startswith('prestige'):   # générés par formule : vies = max(1, 10 − k) (le test JS compare aussi les valeurs)
+                self.assertEqual(vies, max(1, 10 - int(nom[8:])), nom)
             else:
                 self.assertRegex(src, rf'{nom}:\s*{{[^}}]*vies: {vies}\b')
         with open(os.path.join(racine, 'src', 'data', 'tours.js'), encoding='utf-8') as f:
