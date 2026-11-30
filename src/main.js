@@ -12,7 +12,8 @@ import { etoilesPartie, enregistrerVictoire, enregistrerInfini, enregistrerAleat
 import { genererCarte } from './sim/generateur.js';
 import { scoreInfini } from './sim/partie.js';
 import { HallUi } from './ui/hall.js';
-import { charger, enregistrer, effacer } from './ui/sauvegarde.js';
+import { charger, enregistrer, effacer, chargerReglages } from './ui/sauvegarde.js';
+import { appliquerReglages, reglagesModifies } from './data/difficultes.js';
 import { fusionner } from './sim/transfert.js';
 import { chargerDecors } from './render/decors.js';
 import { chargerModeles } from './render/modeles.js';
@@ -23,6 +24,15 @@ import { Mobile } from './ui/mobile.js';
 import { ENNEMIS } from './data/ennemis.js';
 import { Interface } from './ui/interface.js';
 import { rangDeTouche } from './ui/clavier.js';
+
+// Spec 025 : réglages essayés depuis admin.html ; la partie jouée avec eux ne compte pas (bilanPartie, hall).
+if (chargerReglages()) appliquerReglages(chargerReglages());
+if (reglagesModifies()) {
+  const bandeau = document.createElement('p');
+  bandeau.textContent = 'Réglages d’essai actifs (admin.html) : les parties ne comptent pas.';
+  bandeau.style.cssText = 'position:fixed;left:0;right:0;bottom:0;margin:0;padding:6px;text-align:center;background:#7a2a1a;color:#fff;font:14px system-ui;z-index:50';
+  document.body.appendChild(bandeau);
+}
 
 const toile = document.getElementById('toile');
 const vue = new Vue(toile);
@@ -239,6 +249,7 @@ function basculerSon() {
 /** Fin de partie : étoiles et déblocages enregistrés, puis l'écran de fin. */
 function bilanPartie(s) {
   const bilan = { etoiles: s.labyrinthe ? 0 : etoilesPartie(s), nouvelles: [], infini: false, record: false };
+  if (reglagesModifies()) return bilan;   // spec 025 : chiffres d'essai, rien n'est enregistré
   if (s.labyrinthe) {
     if (s.fin === 'victoire') {
       const r = enregistrerLabyrinthe(progression, s.difficulte, s.vague);
@@ -511,7 +522,7 @@ function boucle(maintenant) {
       finMontree = true;
       ui.construction = null; ui.pouvoir = null;
       const bilan = bilanPartie(partie);
-      setTimeout(() => { if (partie && partie.fin) { interfaceJeu.fin(partie, bilan); hallUi.proposer(partie, idCarte); } }, 1200);
+      setTimeout(() => { if (partie && partie.fin) { interfaceJeu.fin(partie, bilan); if (!reglagesModifies()) hallUi.proposer(partie, idCarte); } }, 1200);
     }
   }
   const dtEffets = enPause ? 0 : partie && !partie.fin ? dtJeu : dtReel;
