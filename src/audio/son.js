@@ -139,6 +139,8 @@ export class Son {
         case 'explosion': if (this.libre('boum', 80)) { this.souffle(0.4, 0.16, 700, 'lowpass', 120); this.ton('sine', 110, 40, 0.3, 0.1); } break;
         case 'mort': if (this.libre('mort' + e.sorte, 45)) this.mort(e); break;
         case 'blesse': if (e.armure && this.libre('tink', 110)) { this.ton('triangle', 2600, 2200, 0.07, 0.025); this.ton('sine', 3900, 3900, 0.05, 0.012); } break;
+        case 'sape': this.ton('sawtooth', 700, 120, 0.25, 0.05); break;
+        case 'vol': this.ton('triangle', 1200, 700, 0.12, 0.04); this.ton('triangle', 900, 500, 0.12, 0.04, 0.08); break;
         case 'fuite': this.ton('sawtooth', 240, 90, 0.4, 0.07); this.souffle(0.3, 0.06, 500); break;
         case 'pose': this.souffle(0.1, 0.1, 400, 'lowpass', 150, 1, 0.2); this.ton('sine', 160, 70, 0.14, 0.14, 0.2); break;   // la tour touche le sol
         // Labyrinthe (spec 016)

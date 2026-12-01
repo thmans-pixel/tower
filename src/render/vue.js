@@ -17,7 +17,7 @@ import { ZONES, LABYRINTHE } from '../data/labyrinthe.js';
 
 const TAILLE_MONSTRES = 1.25;   // spec 013 : monstres affichés plus gros (la logique ne change pas)
 
-const COULEUR_ENN = { gob: '#5fae3a', loup: '#8c8f99', orc: '#9aa3ad', bat: '#6d5585', cham: '#9b5fc0', slime: '#8be04e', slime_petit: '#8be04e', golem: '#7f8288', spectre: '#cfe3f0', ogre: '#8a9a5b' };
+const COULEUR_ENN = { gob: '#5fae3a', loup: '#8c8f99', orc: '#9aa3ad', bat: '#6d5585', cham: '#9b5fc0', slime: '#8be04e', slime_petit: '#8be04e', golem: '#7f8288', spectre: '#cfe3f0', sapeur: '#e8c13a', bouclier: '#3a6fc4', voleur: '#3b3350', ogre: '#8a9a5b' };
 const POLICE = '"Chiffres", "Pixelify Sans", system-ui, sans-serif';   // chiffres lisibles (spec 009)
 
 /** Rectangle intérieur d'une image de sol : sans bords transparents, et sans le contour sombre d'un pixel. */
@@ -201,6 +201,13 @@ export class Vue {
           if (e.sorte === 'archers' || e.sorte === 'baliste') {
             for (let i = 0; i < (e.sorte === 'baliste' ? 6 : 3); i++) this.eclats.push({ x: e.x, y: e.y - 8, vx: (Math.random() - 0.5) * 90, vy: -40 - Math.random() * 50, vie: 0.35, t: 0, col: i % 2 ? '#9b6b3d' : '#d9b58a', s: 2 });
           }
+          break;
+        case 'sape':
+          this.eclater(e.tx, e.ty - 12, '#9fd8ff', 8); this.eclater(e.tx, e.ty - 12, '#ffe08a', 4);
+          this.texte(e.tx, e.ty - 34, 'Hors service', '#9fd8ff');
+          break;
+        case 'vol':
+          if (e.or) this.texte((this.carte.chateau.c + 0.5) * T, this.carte.chateau.r * T + 4, '−' + e.or + ' or volés', '#ffd23f');
           break;
         case 'fracas':
           this.eclater(e.x, e.y - 6, '#bfe9ff', 10); this.texte(e.x, e.y - 30, 'Fracas !', '#bfe9ff');
@@ -596,6 +603,10 @@ export class Vue {
       g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.12 + 0.08 * Math.sin(this.horloge * 3);
       g.fillStyle = '#ffd25a'; g.beginPath(); g.arc(t.x, t.y - 8, 18, 0, Math.PI * 2); g.fill(); g.restore();
     }
+    if (t.hs > 0) {   // hors service (Sapeur) : tour grisée et étincelles
+      g.fillStyle = 'rgba(70,80,95,.55)'; g.beginPath(); g.ellipse(t.x, t.y - 4, 18, 22, 0, 0, Math.PI * 2); g.fill();
+      if (!this.reduits && Math.random() < 0.25) this.eclats.push({ x: t.x + (Math.random() - 0.5) * 22, y: t.y - 10 - Math.random() * 16, vx: (Math.random() - 0.5) * 40, vy: -30, vie: 0.3, t: 0, col: Math.random() < 0.5 ? '#9fd8ff' : '#ffe08a', s: 2 });
+    }
     if (anim) g.restore();
     if (!anim || anim.genre !== 'vente') for (let i = 0; i <= t.niveau; i++) { const x0 = t.x - 10 - (t.niveau > 2 ? 4 : 0); g.fillStyle = '#1a1420'; g.fillRect(x0 + i * 8, bas + 1, 6, 4); g.fillStyle = i === 3 ? '#fff1a8' : '#f2c14e'; g.fillRect(x0 + 1 + i * 8, bas + 2, 4, 2); }
   }
@@ -693,6 +704,12 @@ export class Vue {
       this.image({ ...src, img: silhouette(src.img, src.sx, src.sy, src.sw, src.sh), sx: 0, sy: 0 }, e.x, e.y + 9 - haut, 0, 1, 1);
     }
     g.globalAlpha = 1;
+    if (e.sorte === 'bouclier') {   // bulle bleutée : la magie y perd la moitié de sa force
+      const r = ENNEMIS.bouclier.bouclier.rayon, pul = 0.5 + 0.5 * Math.sin(this.horloge * 3);
+      g.beginPath(); g.arc(e.x, e.y, r, 0, Math.PI * 2);
+      g.fillStyle = `rgba(110,170,255,${0.07 + 0.03 * pul})`; g.fill();
+      g.strokeStyle = `rgba(150,200,255,${0.3 + 0.2 * pul})`; g.lineWidth = 1.5; g.stroke();
+    }
     if (e.rage > 0) { g.fillStyle = '#ff5a4a'; g.fillRect(x + l / 2 - 1 + ((Math.floor(this.horloge * 10) % 3) - 1) * 6, y - 2, 3, 3); }
     if (e.gel > 0) {
       g.fillStyle = 'rgba(170,225,255,.55)'; g.fillRect(x + l * 0.2, y + h * 0.25, l * 0.6, h * 0.6);

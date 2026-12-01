@@ -39,7 +39,7 @@ const ficheMur = (or) => `<h4>Mur <span class="prix${or !== null && or < LABYRIN
   <ul class="specs"><li>Revendu au prix plein.</li><li>Glissez la souris enfoncée pour tracer une ligne ; recliquez sur un mur pour le retirer.</li>
   <li>Pendant une vague, il est seulement prévu : il sera bâti à la fin.</li></ul>`;
 
-const COUL = { gob: '#5fae3a', loup: '#8c8f99', orc: '#9aa3ad', bat: '#6d5585', cham: '#9b5fc0', slime: '#8be04e', slime_petit: '#8be04e', golem: '#7f8288', spectre: '#cfe3f0', ogre: '#c0392b' };
+const COUL = { gob: '#5fae3a', loup: '#8c8f99', orc: '#9aa3ad', bat: '#6d5585', cham: '#9b5fc0', slime: '#8be04e', slime_petit: '#8be04e', golem: '#7f8288', spectre: '#cfe3f0', sapeur: '#e8c13a', bouclier: '#3a6fc4', voleur: '#3b3350', ogre: '#c0392b' };
 
 const rangDe = (s, t) => classement(s).find((x) => x.id === t.id).rang;
 
