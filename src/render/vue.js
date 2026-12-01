@@ -12,12 +12,12 @@ import { silhouette, suivre, poseMort, genreMort } from './monstres.js';
 import { poseTour, boutArme, DUREES } from './tours-effets.js';
 import { Ambiance } from './ambiance.js';
 import * as Laby from './labyrinthe.js';
-import { statsEffectives, trajetPrevu, enVague } from '../sim/partie.js';
+import { statsEffectives, trajetPrevu, enVague, magePres, reveleParPhare } from '../sim/partie.js';
 import { ZONES, LABYRINTHE } from '../data/labyrinthe.js';
 
 const TAILLE_MONSTRES = 1.25;   // spec 013 : monstres affichés plus gros (la logique ne change pas)
 
-const COULEUR_ENN = { gob: '#5fae3a', loup: '#8c8f99', orc: '#9aa3ad', bat: '#6d5585', cham: '#9b5fc0', slime: '#8be04e', slime_petit: '#8be04e', golem: '#7f8288', spectre: '#cfe3f0', ogre: '#8a9a5b' };
+const COULEUR_ENN = { gob: '#5fae3a', loup: '#8c8f99', orc: '#9aa3ad', bat: '#6d5585', cham: '#9b5fc0', slime: '#8be04e', slime_petit: '#8be04e', golem: '#7f8288', spectre: '#cfe3f0', sapeur: '#e8c13a', bouclier: '#3a6fc4', voleur: '#3b3350', ogre: '#8a9a5b' };
 const POLICE = '"Chiffres", "Pixelify Sans", system-ui, sans-serif';   // chiffres lisibles (spec 009)
 
 /** Rectangle intérieur d'une image de sol : sans bords transparents, et sans le contour sombre d'un pixel. */
@@ -197,10 +197,25 @@ export class Vue {
           if (e.sorte === 'givre') {
             for (let i = 0; i < (e.gel ? 10 : 5); i++) this.eclats.push({ x: e.x, y: e.y - 8, vx: (Math.random() - 0.5) * 110, vy: -50 - Math.random() * 60, vie: 0.45, t: 0, col: i % 2 ? '#e8f8ff' : '#7fd0ff', s: 2 + (i % 3 === 0 ? 1 : 0), losange: true });
           }
+          if (e.sorte === 'poison') { this.eclater(e.x, e.y - 8, '#8bd13f', 6); this.eclater(e.x, e.y - 8, '#c9f27a', 3); }
           if (e.sorte === 'mage') { this.eclater(e.x, e.y - 6, '#d29bff', 5); this.lueurs.push({ x: e.x, y: e.y - 8, r: 10, t: 0, vie: 0.1, col: '210,155,255' }); }
           if (e.sorte === 'archers' || e.sorte === 'baliste') {
             for (let i = 0; i < (e.sorte === 'baliste' ? 6 : 3); i++) this.eclats.push({ x: e.x, y: e.y - 8, vx: (Math.random() - 0.5) * 90, vy: -40 - Math.random() * 50, vie: 0.35, t: 0, col: i % 2 ? '#9b6b3d' : '#d9b58a', s: 2 });
           }
+          break;
+        case 'sape':
+          this.eclater(e.tx, e.ty - 12, '#9fd8ff', 8); this.eclater(e.tx, e.ty - 12, '#ffe08a', 4);
+          this.texte(e.tx, e.ty - 34, 'Hors service', '#9fd8ff');
+          break;
+        case 'vol':
+          if (e.or) this.texte((this.carte.chateau.c + 0.5) * T, this.carte.chateau.r * T + 4, '−' + e.or + ' or volés', '#ffd23f');
+          break;
+        case 'fracas':
+          this.eclater(e.x, e.y - 6, '#bfe9ff', 10); this.texte(e.x, e.y - 30, 'Fracas !', '#bfe9ff');
+          break;
+        case 'surcharge':
+          this.anneaux.push({ x: e.x, y: e.y, r: 4, max: e.rayon, vie: 0.35, t: 0, col: '200,140,255' });
+          this.eclater(e.x, e.y - 6, '#d9a8ff', 10); this.texte(e.x, e.y - 30, 'Surcharge !', '#d9a8ff');
           break;
         case 'soin':
           if (e.soignes) this.anneaux.push({ x: e.x, y: e.y, r: 6, max: e.rayon, vie: 0.6, t: 0, col: '93,255,154' });
@@ -307,7 +322,7 @@ export class Vue {
     const t = this.etat && this.etat.tours.find((x) => x.x === e.x && x.y === e.y);
     if (!t) return;
     const b = boutArme(t), a = t.angle || 0;
-    const coul = { archers: '255,233,168', canon: '255,190,90', givre: '190,235,255', mage: '215,160,255', baliste: '255,233,168', tempete: '190,240,255' }[t.sorte];
+    const coul = { archers: '255,233,168', canon: '255,190,90', givre: '190,235,255', mage: '215,160,255', baliste: '255,233,168', tempete: '190,240,255', poison: '150,230,70' }[t.sorte];
     if (t.sorte === 'canon' && t.variante === 'b') {   // Lance-flammes : un vrai cône de feu
       for (let i = 0; i < 16; i++) {
         const da = (Math.random() - 0.5) * 0.6, v = 140 + Math.random() * 110;
@@ -364,6 +379,7 @@ export class Vue {
     // Portées.
     const sel = ui.selection && s.tours.find((t) => t.id === ui.selection);
     if (sel) this.portee(sel.x, sel.y, statsEffectives(s, sel).portee, true);
+    if (sel && (sel.sorte === 'archers' || sel.sorte === 'mage')) this.liensEnchantes(s, sel);
     let fantome = null;
     const unMur = ui.construction === 'mur';
     if (ui.construction && ui.fantome) {
@@ -523,6 +539,21 @@ export class Vue {
     g.fillStyle = '#5aa0ff'; g.fillRect(gr.x - 14, gr.y - 30, Math.ceil(28 * p), 4);
   }
 
+  /** Flèches enchantées (spec 026) : trait discret entre les Archers et les Mages voisins de la tour choisie. */
+  liensEnchantes(s, sel) {
+    const g = this.g;
+    g.save(); g.strokeStyle = 'rgba(190,140,255,.7)'; g.lineWidth = 2; g.setLineDash([5, 4]);
+    for (const a of s.tours) {
+      if (a.sorte !== 'archers' || !magePres(s, a)) continue;
+      for (const m of s.tours) {
+        if (m.sorte !== 'mage' || Math.hypot(m.x - a.x, m.y - a.y) > 2 * T + 1) continue;
+        if (sel !== a && sel !== m) continue;
+        g.beginPath(); g.moveTo(a.x, a.y - 10); g.lineTo(m.x, m.y - 10); g.stroke();
+      }
+    }
+    g.restore();
+  }
+
   portee(x, y, r, ok) {
     const g = this.g;
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2);
@@ -572,6 +603,18 @@ export class Vue {
     if (t.niveau >= 3) {   // lueur dorée additive sur le corps
       g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.12 + 0.08 * Math.sin(this.horloge * 3);
       g.fillStyle = '#ffd25a'; g.beginPath(); g.arc(t.x, t.y - 8, 18, 0, Math.PI * 2); g.fill(); g.restore();
+    }
+    if (t.sorte === 'phare' && !(t.hs > 0)) {   // lanterne : halo et faisceau qui tourne
+      const p = 0.55 + 0.25 * Math.sin(this.horloge * 3);
+      g.save(); g.globalCompositeOperation = 'lighter';
+      g.fillStyle = `rgba(255,226,140,${0.35 * p})`; g.beginPath(); g.arc(t.x, t.y - 34, 13, 0, Math.PI * 2); g.fill();
+      g.translate(t.x, t.y - 34); g.rotate(this.horloge * 1.2);
+      g.fillStyle = `rgba(255,236,170,${0.22 * p})`; g.fillRect(0, -2, 30, 4); g.fillRect(-30, -2, 30, 4);
+      g.restore();
+    }
+    if (t.hs > 0) {   // hors service (Sapeur) : tour grisée et étincelles
+      g.fillStyle = 'rgba(70,80,95,.55)'; g.beginPath(); g.ellipse(t.x, t.y - 4, 18, 22, 0, 0, Math.PI * 2); g.fill();
+      if (!this.reduits && Math.random() < 0.25) this.eclats.push({ x: t.x + (Math.random() - 0.5) * 22, y: t.y - 10 - Math.random() * 16, vx: (Math.random() - 0.5) * 40, vy: -30, vie: 0.3, t: 0, col: Math.random() < 0.5 ? '#9fd8ff' : '#ffe08a', s: 2 });
     }
     if (anim) g.restore();
     if (!anim || anim.genre !== 'vente') for (let i = 0; i <= t.niveau; i++) { const x0 = t.x - 10 - (t.niveau > 2 ? 4 : 0); g.fillStyle = '#1a1420'; g.fillRect(x0 + i * 8, bas + 1, 6, 4); g.fillStyle = i === 3 ? '#fff1a8' : '#f2c14e'; g.fillRect(x0 + 1 + i * 8, bas + 2, 4, 2); }
@@ -656,7 +699,7 @@ export class Vue {
     const l = src.sw * src.k, h = src.sh * src.k;
     const x = Math.round(e.x - src.ax * src.k), y = Math.round(e.y + 9 - haut - src.ay * src.k);
     let alpha = Math.min(1, st.age / 0.35);   // apparition en fondu
-    if (e.sorte === 'spectre') alpha *= e.invisible ? 0.18 : 0.75;
+    if (e.sorte === 'spectre') alpha *= e.invisible && !reveleParPhare(this.etat, e) ? 0.18 : 0.75;   // un Phare le révèle (spec 026)
     // Liseré clair d'un pixel pour détacher le monstre du sol (spec 013).
     if (!this.reduits) {
       const lis = { ...src, img: silhouette(src.img, src.sx, src.sy, src.sw, src.sh, '#fff6dc'), sx: 0, sy: 0 };
@@ -670,12 +713,20 @@ export class Vue {
       this.image({ ...src, img: silhouette(src.img, src.sx, src.sy, src.sw, src.sh), sx: 0, sy: 0 }, e.x, e.y + 9 - haut, 0, 1, 1);
     }
     g.globalAlpha = 1;
+    if (e.sorte === 'bouclier') {   // bulle bleutée : la magie y perd la moitié de sa force
+      const r = ENNEMIS.bouclier.bouclier.rayon, pul = 0.5 + 0.5 * Math.sin(this.horloge * 3);
+      g.beginPath(); g.arc(e.x, e.y, r, 0, Math.PI * 2);
+      g.fillStyle = `rgba(110,170,255,${0.07 + 0.03 * pul})`; g.fill();
+      g.strokeStyle = `rgba(150,200,255,${0.3 + 0.2 * pul})`; g.lineWidth = 1.5; g.stroke();
+    }
     if (e.rage > 0) { g.fillStyle = '#ff5a4a'; g.fillRect(x + l / 2 - 1 + ((Math.floor(this.horloge * 10) % 3) - 1) * 6, y - 2, 3, 3); }
     if (e.gel > 0) {
       g.fillStyle = 'rgba(170,225,255,.55)'; g.fillRect(x + l * 0.2, y + h * 0.25, l * 0.6, h * 0.6);
       g.strokeStyle = '#e8f8ff'; g.lineWidth = 1; g.strokeRect(x + l * 0.2 + 0.5, y + h * 0.25 + 0.5, l * 0.6, h * 0.6);
     }
     if (e.brule && Math.random() < 0.5) this.eclats.push({ x: e.x + (Math.random() - 0.5) * 14, y: e.y - 4 - haut - Math.random() * 14, vx: 0, vy: -30, vie: 0.35, t: 0, col: Math.random() < 0.5 ? '#ff8a2b' : '#ffd23f', s: 2 });
+    if (e.poison && !this.reduits && Math.random() < 0.12 * Math.min(3, e.poison.n)) this.eclats.push({ x: e.x + (Math.random() - 0.5) * 14, y: e.y - 2 - haut - Math.random() * 10, vx: 0, vy: -22, vie: 0.5, t: 0, col: Math.random() < 0.5 ? '#8bd13f' : '#c9f27a', s: 2, losange: true });
+    if (e.poison) { g.fillStyle = 'rgba(120,200,60,.22)'; g.beginPath(); g.ellipse(e.x, e.y - haut - 2, 11, 13, 0, 0, Math.PI * 2); g.fill(); }
     if (e.ralenti > 0) {
       const pied = e.y + 9 - haut;
       g.fillStyle = 'rgba(160,220,255,.45)'; g.fillRect(e.x - 10, pied - 6, 20, 5);
@@ -683,7 +734,7 @@ export class Vue {
     }
     // Barre de vie et marques.
     const bx = Math.round(e.x - 13), by = y - 4;
-    if ((e.pv < e.pvMax || this.barres) && !e.invisible) {
+    if ((e.pv < e.pvMax || this.barres) && (!e.invisible || reveleParPhare(this.etat, e))) {
       g.fillStyle = '#1a1420'; g.fillRect(bx - 1, by - 1, 28, 6);
       const p = Math.max(0, e.pv / e.pvMax);
       g.fillStyle = p > 0.5 ? '#5fd068' : p > 0.25 ? '#f2c14e' : '#e5533d';

@@ -8,6 +8,8 @@
 //   zone (rayon) · porteeMin · ralenti + duree · gel (secondes) · brulure { dps, duree } · perce (part d'armure
 //   ignorée) · rebond { facteur, portee } · transperce (longueur derrière la cible) · salve (nombre de carreaux)
 //   chaine { nombre, baisse, saut } (éclair instantané) · etourdit (secondes) · aura (effet sur toute la portée)
+//   poison { dps, duree, doses } (spec 026 : doses cumulables, par dose et par seconde) · phare (n'attaque pas, révèle les
+//   spectres à sa portée) · signal (part de dégâts en plus subie par les ennemis à la portée du Phare)
 export const TOURS = {
   archers: {
     nom: 'Archers', touche: '1', prix: 70, ameliorations: [65, 120], volants: true, degat: 'physique',
@@ -81,6 +83,30 @@ export const TOURS = {
       b: { nom: 'Paratonnerre', resume: 'Étourdit chaque ennemi touché', description: 'Chaque ennemi touché par l’éclair est étourdi un instant et s’arrête.', degats: 42, cadence: 1.2, portee: 130, chaine: { nombre: 5, baisse: 0.15, saut: 80 }, etourdit: 0.5 },
     },
   },
+  poison: {
+    nom: 'Poison', touche: '7', prix: 130, ameliorations: [100, 170], volants: true, degat: 'magique',
+    resume: 'Poison cumulable, ignore l’armure',
+    niveaux: [
+      { degats: 0, cadence: 1.0, portee: 110, poison: { dps: 4, duree: 4, doses: 5 }, description: 'Chaque tir ajoute une dose de poison : 4 dégâts par seconde et par dose, jusqu’à 5 doses. Le poison ignore l’armure : parfait contre les golems.' },
+      { degats: 0, cadence: 0.95, portee: 120, poison: { dps: 7, duree: 4, doses: 5 }, description: 'Fioles plus corrosives : chaque dose fait 7 dégâts par seconde.' },
+    ],
+    specialisations: {
+      a: { nom: 'Nuage toxique', resume: 'Empoisonne tout un groupe', description: 'Le tir éclate en nuage et empoisonne tous les ennemis dans la zone (3 doses au plus chacun).', degats: 0, cadence: 1.2, portee: 120, zone: 45, poison: { dps: 7, duree: 4, doses: 3 } },
+      b: { nom: 'Venin', resume: 'Jusqu’à 10 doses, 9 dégâts par seconde chacune', description: 'Un venin concentré qui se cumule jusqu’à 10 doses de 9 dégâts par seconde : fatal aux gros ennemis.', degats: 0, cadence: 1.0, portee: 130, poison: { dps: 9, duree: 4, doses: 10 } },
+    },
+  },
+  phare: {
+    nom: 'Phare', touche: '8', prix: 80, ameliorations: [70, 120], volants: true, degat: 'aucun',
+    resume: 'Révèle les spectres pour toutes les tours',
+    niveaux: [
+      { phare: true, degats: 0, portee: 120, description: 'N’attaque pas. Les spectres à sa portée sont révélés : toutes les tours peuvent les viser.' },
+      { phare: true, degats: 0, portee: 160, description: 'Un faisceau plus puissant : la portée du Phare s’allonge.' },
+    ],
+    specialisations: {
+      a: { nom: 'Fanal', resume: 'Portée de 230 : révèle les spectres de très loin', description: 'Un grand fanal dont la lumière révèle les spectres sur une très grande distance.', phare: true, degats: 0, portee: 230 },
+      b: { nom: 'Signal', resume: 'Les ennemis proches subissent + 15 % de dégâts', description: 'Désigne les ennemis à sa portée : toutes les tours leur font 15 % de dégâts en plus.', phare: true, degats: 0, portee: 160, signal: 0.15 },
+    },
+  },
 };
 
 // Niveau ultime (spec 023, niveau 4) : réservé aux prestiges. Il prolonge la spécialisation choisie (`a` ou `b`) pour `prixUltime`
@@ -109,15 +135,21 @@ const ULTIMES = {
     a: { nom: 'Tempête parfaite', resume: 'Chaîne de 14 sans perte, ralentit', description: 'Une chaîne de 14 ennemis sans perte de force ; chaque ennemi touché est ralenti de 30 %.', degats: 150, cadence: 1.1, portee: 145, chaine: { nombre: 14, baisse: 0, saut: 100 }, ralenti: 0.3, duree: 1.5 },
     b: { nom: 'Colère divine', resume: 'Étourdit longtemps, même le boss', description: 'Chaque ennemi touché est étourdi 1,5 s ; le boss lui-même est arrêté 0,5 s par éclair.', degats: 115, cadence: 1.1, portee: 145, chaine: { nombre: 6, baisse: 0.1, saut: 90 }, etourdit: 1.5, etourdirBoss: 0.5 } },
 };
+// Les tours de la spec 026 (Poison, Phare…) s'arrêtent au niveau 3 : pas d'`ultimes`.
 for (const [k, u] of Object.entries(ULTIMES)) { TOURS[k].prixUltime = u.prix; TOURS[k].ultimes = { a: u.a, b: u.b }; }
 
-export const ORDRE_TOURS = ['archers', 'canon', 'givre', 'mage', 'baliste', 'tempete'];
+export const ORDRE_TOURS = ['archers', 'canon', 'givre', 'mage', 'baliste', 'tempete', 'poison', 'phare'];
 
 export const CIBLAGES = {
   premier: 'Premier',
   dernier: 'Dernier',
   fort: 'Plus fort',
   proche: 'Plus proche',
+  // Spec 026, lot 1
+  volants: 'Volants d’abord',
+  soigneurs: 'Soigneurs d’abord',
+  faible: 'Moins de PV',
+  invisibles: 'Spectres d’abord',
 };
 
 /** Prix d'une tour posée directement au niveau 3 : construction + niveau 2 + niveau 3 (spec 024). */

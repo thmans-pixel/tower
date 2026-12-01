@@ -15,6 +15,13 @@ export const ENNEMIS = {
              invisible: { toutes: 5, duree: 2 } },
   ogre: { nom: 'Ogre chef de guerre', pluriel: 'Ogres chefs de guerre', pv: 1200, vitesse: 26, or: 250, vies: 10, armure: 0.25,
           boss: true, rugissement: { toutes: 10, rayon: 80, bonus: 0.3, duree: 3 } },
+  // Spec 026, lot 2 : seulement dans les vagues générées (infini, aléatoires, labyrinthe), jamais dans la campagne.
+  sapeur: { nom: 'Sapeur', pluriel: 'Sapeurs', pv: 55, vitesse: 58, or: 12, vies: 1, armure: 0.2,
+            sape: { toutes: 6, rayon: 80, duree: 3 } },
+  bouclier: { nom: 'Bouclier', pluriel: 'Boucliers', pv: 110, vitesse: 40, or: 18, vies: 2, armure: 0,
+              bouclier: { rayon: 70, magie: 0.5 } },
+  voleur: { nom: 'Voleur', pluriel: 'Voleurs', pv: 40, vitesse: 85, or: 10, vies: 1, armure: 0,
+            vole: { base: 15 } },
 };
 
 /** Tours qui voient un spectre invisible (la magie le révèle). */

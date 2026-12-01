@@ -1,9 +1,9 @@
 // Barres, panneau de tour, écrans : tout le texte à l'écran. Ne touche pas à l'état : les boutons appellent les
 // fonctions passées par main.js.
 import { TOURS, ORDRE_TOURS, CIBLAGES, statsTour, prixDirect } from '../data/tours.js';
-import { ENNEMIS } from '../data/ennemis.js';
+import { ENNEMIS, VOIENT_INVISIBLE } from '../data/ennemis.js';
 import { T, W, COLS, ROWS } from '../sim/const.js';
-import { composition, peutAppeler, bonusAppel, prixAmelioration, prixRevente, statsEffectives, enVague } from '../sim/partie.js';
+import { composition, peutAppeler, bonusAppel, prixAmelioration, prixRevente, statsEffectives, enVague, magePres } from '../sim/partie.js';
 import { spriteTour } from '../render/sprites.js';
 import { spriteMur } from '../render/labyrinthe.js';
 import { LABYRINTHE, ZONES } from '../data/labyrinthe.js';
@@ -39,7 +39,7 @@ const ficheMur = (or) => `<h4>Mur <span class="prix${or !== null && or < LABYRIN
   <ul class="specs"><li>Revendu au prix plein.</li><li>Glissez la souris enfoncée pour tracer une ligne ; recliquez sur un mur pour le retirer.</li>
   <li>Pendant une vague, il est seulement prévu : il sera bâti à la fin.</li></ul>`;
 
-const COUL = { gob: '#5fae3a', loup: '#8c8f99', orc: '#9aa3ad', bat: '#6d5585', cham: '#9b5fc0', slime: '#8be04e', slime_petit: '#8be04e', golem: '#7f8288', spectre: '#cfe3f0', ogre: '#c0392b' };
+const COUL = { gob: '#5fae3a', loup: '#8c8f99', orc: '#9aa3ad', bat: '#6d5585', cham: '#9b5fc0', slime: '#8be04e', slime_petit: '#8be04e', golem: '#7f8288', spectre: '#cfe3f0', sapeur: '#e8c13a', bouclier: '#3a6fc4', voleur: '#3b3350', ogre: '#c0392b' };
 
 const rangDe = (s, t) => classement(s).find((x) => x.id === t.id).rang;
 
@@ -115,11 +115,11 @@ export class Interface {
         <span class="nom">${d.nom}</span>
         <span class="prix"><i class="ico piece"></i>${d.prix}</span>
         <kbd>${etiquetteRang(i + 1)}</kbd><span class="serie">en série</span></button>`;
-    }).join('') + `<button class="outil" data-sorte="mur" hidden aria-label="Mur, ${LABYRINTHE.prixMur} or, touche ${etiquetteRang(7)}">
+    }).join('') + `<button class="outil" data-sorte="mur" hidden aria-label="Mur, ${LABYRINTHE.prixMur} or, touche B">
         <img alt="" src="${spriteMur().toDataURL()}">
         <span class="nom">Mur</span>
         <span class="prix"><i class="ico piece"></i>${LABYRINTHE.prixMur}</span>
-        <kbd>${etiquetteRang(7)}</kbd></button>` + `<div class="niveau-pose" role="group" aria-label="Niveau de pose">
+        <kbd>B</kbd></button>` + `<div class="niveau-pose" role="group" aria-label="Niveau de pose">
         <button data-niv="1" class="actif" title="Poser une tour de niveau 1">Niveau 1</button>
         <button data-niv="a" title="Acheter d’un coup une tour de niveau 3, première spécialisation">Niv. 3 · A</button>
         <button data-niv="b" title="Acheter d’un coup une tour de niveau 3, seconde spécialisation">Niv. 3 · B</button></div>` + '<button id="b-serie" class="serie-mobile" hidden aria-label="Poser plusieurs fois la même tour">×n</button>';
@@ -153,28 +153,14 @@ export class Interface {
     const zone = $('pouvoirs');
     zone.innerHTML = ORDRE_POUVOIRS.map((n, k) => {
       const p = POUVOIRS[n];
-      const touches = `${etiquetteRang(7 + k)} ${p.touche.toUpperCase()}`;
+      const touches = p.touche.toUpperCase();
       return `<button class="pouvoir" data-pouvoir="${n}" aria-label="${p.nom}, touches ${touches}">
         <b>${p.nom}</b><span class="etat">Prêt</span><kbd>${touches}</kbd><i class="charge"></i></button>`;
     }).join('');
-    this.rangPouvoirs = 7;
     this.survolable('.pouvoir', (b) => ({ cle: 'p:' + b.dataset.pouvoir, b }));
     zone.addEventListener('click', (e) => {
       const b = e.target.closest('.pouvoir');
       if (b) this.a.pouvoir(b.dataset.pouvoir);
-    });
-  }
-
-  /** Labyrinthe : le Mur prend la touche 7, les pouvoirs passent en 8 et 9 ; ailleurs ils restent en 7 et 8. */
-  majTouches(maze) {
-    const rang = maze ? 8 : 7;
-    if (rang === this.rangPouvoirs) return;
-    this.rangPouvoirs = rang;
-    this.sigFiche = '';
-    document.querySelectorAll('.pouvoir').forEach((b, k) => {
-      const p = POUVOIRS[b.dataset.pouvoir], touches = `${etiquetteRang(rang + k)} ${p.touche.toUpperCase()}`;
-      b.querySelector('kbd').textContent = touches;
-      b.setAttribute('aria-label', `${p.nom}, touches ${touches}`);
     });
   }
 
@@ -244,8 +230,7 @@ export class Interface {
       if (nom === 'mur') f.innerHTML = ficheMur(s ? s.or : null);
       else if (genre === 't') f.innerHTML = ficheTour(nom, etiquetteRang(ORDRE_TOURS.indexOf(nom) + 1), s ? s.or : null) + (direct ? `<div class="encadre"><div class="etiquette">Pose directe</div><p>Niveau 3 : ${TOURS[nom].specialisations[ui.niveauPose].nom}, ${prix} or d’un coup${s && s.labyrinthe ? ' · 3 places de population' : ''}.</p></div>` : '');
       else {
-        const k = ORDRE_POUVOIRS.indexOf(nom);
-        f.innerHTML = fichePouvoir(nom, `${etiquetteRang(this.rangPouvoirs + k)} ou ${POUVOIRS[nom].touche.toUpperCase()}`);
+        f.innerHTML = fichePouvoir(nom, POUVOIRS[nom].touche.toUpperCase());
       }
       f.hidden = false;
       // Au-dessus du bouton, sans sortir de l'écran.
@@ -454,7 +439,6 @@ export class Interface {
     if (!s) return;
     const maze = !!s.labyrinthe;
     this.majChamp('vies', maze ? `${s.vies} / ${s.labyrinthe.objectif}` : String(s.vies));
-    this.majTouches(maze);
     if (this.cache.maze !== maze) { this.cache.maze = maze; document.body.classList.toggle('labyrinthe', maze); }
     // L'or défile jusqu'à sa nouvelle valeur au lieu de sauter (spec 012, lot C).
     if (this.orAffiche === undefined || Math.abs(s.or - this.orAffiche) > 5000 || opts.nouvelle) this.orAffiche = s.or;
@@ -570,10 +554,13 @@ export class Interface {
     const cad = (c) => dec(1 / c);
     const pct = (r) => Math.round(r * 100) + ' %';
     const lignes = [
-      [n.chaine ? 'Dégâts (1er)' : 'Dégâts', nb(n.degats) + (n.salve ? ` × ${n.salve}` : '') + fleche(n.degats, suiv?.degats, nb)],
-      ['Tirs par s', cad(n.cadence) + fleche(n.cadence, suiv?.cadence, cad)],
+      ...(n.phare || !n.degats ? [] : [[n.chaine ? 'Dégâts (1er)' : 'Dégâts', nb(n.degats) + (n.salve ? ` × ${n.salve}` : '') + fleche(n.degats, suiv?.degats, nb)]]),
+      ...(n.phare ? [] : [['Tirs par s', cad(n.cadence) + fleche(n.cadence, suiv?.cadence, cad)]]),
       ['Portée (cases)', (n.porteeMin ? cases(n.porteeMin) + ' à ' : '') + cases(n.portee) + fleche(n.portee, suiv?.portee, cases)],
     ];
+    if (n.poison) lignes.push(['Poison', `${n.poison.dps}/s par dose, ${n.poison.doses} doses au plus` + fleche(n.poison.dps, suiv?.poison?.dps, (d) => d + '/s')]);
+    if (n.phare) lignes.push(['Révèle', 'les spectres à sa portée, pour toutes les tours']);
+    if (n.signal) lignes.push(['Signal', `+ ${pct(n.signal)} de dégâts subis à sa portée`]);
     if (n.zone) lignes.push(['Zone (cases)', dec(n.zone / T) + fleche(n.zone, suiv?.zone, (z) => dec(z / T))]);
     if (n.ralenti) lignes.push(['Ralentit', pct(n.ralenti) + (n.aura ? ', toute la portée' : '') + fleche(n.ralenti, suiv?.ralenti, pct)]);
     if (n.gel) lignes.push(['Gèle', dec(n.gel) + ' s']);
@@ -591,7 +578,10 @@ export class Interface {
     if (n.etourdirBoss) lignes.push(['Étourdit le boss', dec(n.etourdirBoss) + ' s']);
     if (n.transperce) lignes.push(['Transperce', cases(n.transperce) + ' cases']);
     if (n.perce) lignes.push(['Ignore', pct(n.perce) + ' de l’armure']);
-    lignes.push(['Vise', n.volants ? 'sol et air' : 'sol seulement']);
+    if (t.sorte === 'archers') lignes.push(['Flèches enchantées', magePres(s, t) ? 'actives : un Mage est tout près' : 'avec un Mage à 2 cases ou moins : ignorent 50 % d’armure en plus']);
+    if (t.sorte === 'canon') lignes.push(['Fracas', 'double dégât aux ennemis gelés ou étourdis']);
+    if (t.sorte === 'tempete') lignes.push(['Surcharge', 'l’éclair fait exploser un ennemi en feu']);
+    if (!n.phare) lignes.push(['Vise', n.volants ? 'sol et air' : 'sol seulement']);
     if (zoneTour) lignes.push(['Zone', `${zoneTour.nom} : ${zoneTour.portee ? 'portée + 25 %' : zoneTour.degats ? 'dégâts + 25 %' : 'cadence − 25 %'}`]);
     if (s.labyrinthe) lignes.push(['Population', `${t.niveau + 1} place${t.niveau ? 's' : ''}`]);
     lignes.push(['Rang', `${rangDe(s, t)}${rangDe(s, t) === 1 ? 'er' : 'e'} sur ${s.tours.length}`], ['Vagues remportées', t.couronnes ? '♛ ' + t.couronnes : '0']);
@@ -616,8 +606,8 @@ export class Interface {
       <h3>${titre}</h3>
       ${rappel}
       <dl class="stats">${lignes.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>
-      ${n.aura || n.chaine ? '' : `<div class="etiquette">Ciblage</div>
-      <div class="ciblage">${Object.entries(CIBLAGES).map(([m, l]) =>
+      ${n.aura || n.phare ? '' : `<div class="etiquette">Ciblage</div>
+      <div class="ciblage">${Object.entries(CIBLAGES).filter(([m]) => (m !== 'volants' || n.volants) && (m !== 'invisibles' || VOIENT_INVISIBLE.includes(t.sorte) || s.tours.some((x) => x.sorte === 'phare'))).map(([m, l]) =>
         `<button data-act="cibler" data-mode="${m}" class="${t.ciblage === m ? 'actif' : ''}">${l}</button>`).join('')}</div>`}
       ${amelioration}
       ${t.aRetirer ? `<button class="action" data-act="annuler-vente">Annuler la vente</button>`

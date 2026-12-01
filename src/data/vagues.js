@@ -13,15 +13,21 @@ const RESERVE = [
   { sorte: 'cham', des: 8, nombre: 3, ecart: 1.4 },
   { sorte: 'golem', des: 12, nombre: 2, ecart: 2.4 },
   { sorte: 'spectre', des: 13, nombre: 5, ecart: 0.9 },
+  // Spec 026, lot 2
+  { sorte: 'voleur', des: 9, nombre: 6, ecart: 0.6 },
+  { sorte: 'sapeur', des: 15, nombre: 4, ecart: 1.1 },
+  { sorte: 'bouclier', des: 16, nombre: 3, ecart: 1.5 },
 ];
+/** La réserve d'avant la spec 026 : la Montagne garde exactement ses 30 vagues. */
+const RESERVE_ANCIENNE = RESERVE.slice(0, 8);
 
 /**
  * Vague n (à partir de 1) : 2 à 5 groupes d'ennemis déjà apparus, de plus en plus fournis et serrés ;
  * l'Ogre chef de guerre toutes les 10 vagues (un de plus toutes les 30). `taille` multiplie les effectifs.
  */
-export function genererVague(graine, n, taille = 1) {
+export function genererVague(graine, n, taille = 1, reserve = RESERVE) {
   const rnd = hasard(graine * 1009 + n * 7919);
-  const dispo = RESERVE.filter((r) => r.des <= n);
+  const dispo = reserve.filter((r) => r.des <= n);
   const groupes = [];
   const nbGroupes = Math.min(5, 2 + Math.floor(n / 8));
   const deja = new Set();
@@ -40,4 +46,4 @@ export function genererVague(graine, n, taille = 1) {
 }
 
 /** Les 30 vagues de la Montagne : la même règle, plus nombreuses (la neige ralentit les ennemis). */
-export const VAGUES_MONTAGNE = Array.from({ length: 30 }, (_, i) => genererVague(23, i + 1, 1.35));
+export const VAGUES_MONTAGNE = Array.from({ length: 30 }, (_, i) => genererVague(23, i + 1, 1.35, RESERVE_ANCIENNE));
