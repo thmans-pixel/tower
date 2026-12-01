@@ -11,18 +11,23 @@ version des règles. Jamais d'adresse IP sur le disque (la limite d'envois se fa
     python3 hall.py retirer-pseudo <p> retire toutes les lignes d'un pseudo
     python3 hall.py vider <classement> --oui  vide tout un classement (tour, labyrinthe, infini, campagne)
 
-Variables : HALL_DB (défaut /var/lib/tower/hall/hall.db), HALL_PORT (défaut 8029).
+Page admin.html (spec 025, avenant 1) : POST /api/admin/vider vide tous les classements, enfants compris, après une copie de la
+base ; il exige l'en-tête X-Jeton-Admin (fichier admin.jeton à côté de la base) et nginx ne l'ouvre pas au public.
+
+Variables : HALL_DB (défaut /var/lib/tower/hall/hall.db), HALL_PORT (défaut 8029), HALL_JETON (défaut admin.jeton à côté de la base).
 """
+import hmac
 import json
 import os
 import re
+import shutil
 import sqlite3
 import sys
 import threading
 import time
 import unicodedata
 from collections import deque
-from datetime import date
+from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -308,6 +313,7 @@ class Hall:
         with self.base() as c:
             c.executescript(SCHEMA)
         self.limite = Limite(REGLES['limiteParIp']['envois'], REGLES['limiteParIp']['secondes'])
+        self.jeton_chemin = os.environ.get('HALL_JETON') or os.path.join(dossier or '.', 'admin.jeton')
 
     def base(self):
         c = sqlite3.connect(self.chemin, timeout=5, isolation_level=None)
@@ -398,6 +404,35 @@ class Hall:
         finally:
             c.close()
 
+    def jeton(self):
+        """Le jeton d'administration, ou None s'il n'y a pas de fichier (la route d'administration n'existe alors pas)."""
+        try:
+            with open(self.jeton_chemin, encoding='utf-8') as f:
+                j = f.read().strip()
+        except OSError:
+            return None
+        return j or None
+
+    def vider_tout(self, jour=None):
+        """Efface tous les classements (adultes et enfants) après une copie de la base. Renvoie (entrées effacées, copie)."""
+        maintenant = jour or datetime.now()
+        copie = f"{self.chemin}.avant-vidage-{maintenant:%Y-%m-%d}"
+        if os.path.exists(copie):
+            copie += f"-{maintenant:%H%M%S}"
+        src = self.base()
+        try:
+            dest = sqlite3.connect(copie)
+            try:
+                src.backup(dest)
+            finally:
+                dest.close()
+            os.chmod(copie, 0o600)
+            n = src.execute('DELETE FROM entrees').rowcount
+        finally:
+            src.close()
+        print(f'Vidage du hall : {n} entrée(s) effacée(s), copie {copie}', flush=True)   # ni pseudo ni adresse
+        return n, copie
+
     def vider(self, classement):
         c = self.base()
         try:
@@ -450,7 +485,25 @@ def fabriquer_gestionnaire(hall):
             params = {k: v[0] for k, v in parse_qs(u.query, max_num_fields=10).items()}
             self.traiter(lambda: hall.lire(params))
 
+        def vider_tout(self):
+            """Administration (spec 025, avenant 1) : jamais publique (nginx), toujours avec le jeton et la confirmation."""
+            jeton = hall.jeton()
+            if jeton is None:
+                return self.repondre(404, {'erreur': 'Introuvable.', 'raison': 'introuvable'})
+            recu = self.headers.get('X-Jeton-Admin', '')
+            if not hmac.compare_digest(recu.encode('utf-8'), jeton.encode('utf-8')):
+                return self.repondre(403, {'erreur': 'Jeton refusé.', 'raison': 'jeton'})
+            try:
+                corps = json.loads(self.rfile.read(min(max(int(self.headers.get('Content-Length', '0')), 0), 256)).decode('utf-8'))
+            except (ValueError, UnicodeDecodeError):
+                corps = None
+            if not isinstance(corps, dict) or corps.get('confirmation') != 'VIDER':
+                return self.repondre(400, {'erreur': 'Confirmation absente.', 'raison': 'confirmation'})
+            self.traiter(lambda: dict(zip(('effaces', 'copie'), hall.vider_tout())))
+
         def do_POST(self):
+            if urlparse(self.path).path == '/api/admin/vider':
+                return self.vider_tout()
             if urlparse(self.path).path != '/api/hall':
                 return self.repondre(404, {'erreur': 'Introuvable.', 'raison': 'introuvable'})
             try:
