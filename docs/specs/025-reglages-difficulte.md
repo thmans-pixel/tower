@@ -27,3 +27,56 @@ vies = max(1, 10 − k) (P1 9 … P9 et P10 1), attente = max(20, 30 − k).
 `tools/hall/regles.json` : vies maximales des prestiges alignées (9 à 1) ; la version des règles reste 1.
 Joueur automatique (30 tours) : Prairie, Facile gagne (30 vies), Normal perd vague 18, Difficile vague 8, P1 vague 6 ;
 Désert, Normal vague 10, Difficile 5. Les tests d'équilibre visent donc Facile pour « gagne » et Normal pour « tient jusqu'à la vague N ».
+
+## Avenant 1 — réglages des tours et bouton de vidage du hall (2026-12-01, validé par Thibault)
+
+Demande de Thibault : régler dans `admin.html` les chiffres de **toutes les tours** (les nouvelles de la spec 026, Poison et Phare, puis
+Garnison et Tour d'or, ont des valeurs de départ à essayer en jouant), refuser les envois au hall tant que les chiffres sont modifiés,
+et un **bouton de vidage** du hall dans la page.
+
+### Réglages des tours
+- `src/data/tours.js` : les chiffres de chaque tour (prix, améliorations, cadence, portée, dégâts, zone, effets numériques) vont dans
+  `REGLAGES_TOURS_DEFAUT` (copie profonde de `TOURS` au chargement). `appliquerReglagesTours(r)` réécrit `TOURS` en place ;
+  `reglagesToursValides` rejette tout nombre absurde (retour à la valeur du dépôt) ; `reglagesToursModifies()` dit si un chiffre diffère.
+  Textes, noms, touches et effets (qui est quoi) ne sont jamais réglables : seulement des **nombres**.
+- `admin.html` : section « Tours » sur le modèle de la difficulté : une tour par bloc, un champ par nombre, niveaux 1, 2 et
+  spécialisations a / b, ultimes des six tours d'origine ; « Enregistrer et appliquer », « Revenir aux valeurs du dépôt », JSON à copier.
+- Stockage : `localStorage` (`tours-du-royaume-reglages-tours`), lu au démarrage par `main.js` avec les réglages de difficulté.
+- **Refus des envois** : `reglagesModifies()` de la difficulté **ou** `reglagesToursModifies()` vaut vrai → mêmes garde-fous que
+  le lot 1 (rien d'enregistré : étoiles, records, déblocages ; hall non proposé ; bandeau rouge « Réglages d'essai »).
+  Le refus est donc **côté jeu**, avant tout envoi. Le serveur n'a rien à vérifier de plus.
+- Le joueur automatique et `npm run simulate` lisent les valeurs du dépôt (jamais le `localStorage`).
+
+### Bouton « Vider le hall of fame »
+Le serveur du hall (spec 018) n'a aucune commande d'effacement par le réseau : on n'en ajoute une qu'avec ces garde-fous,
+car elle touche aussi le classement des enfants.
+- Nouvelle route `POST /api/admin/vider` sur le serveur Python du hall (`tools/hall/hall.py`), qui efface **tous les classements**
+  (adultes et enfants) d'un coup, comme `python3 hall.py vider <classement> --oui` quatre fois.
+- **Jeton** : fichier `/var/lib/tower/hall/admin.jeton` (droits 600, créé par `installer.sh`, 32 octets aléatoires). La route exige
+  l'en-tête `X-Jeton-Admin` identique (comparaison en temps constant) ; sans fichier de jeton, la route répond 404. Le jeton ne
+  figure jamais dans le dépôt ni dans la page : Thibault le colle dans un champ de `admin.html` (gardé en mémoire de l'onglet, pas dans `localStorage`).
+- **nginx** : `tower-hall.conf` bloque `/api/admin/` (réponse 404) pour le public. La route n'est atteignable que depuis la machine
+  elle-même : `tools/serveur.py` (port 8028, `localhost`) la renvoie à 127.0.0.1:8029, donc le bouton ne marche que depuis thnas
+  (ou un tunnel SSH vers 8028), jamais depuis internet.
+- **Confirmation** : le bouton demande de taper `VIDER`, puis affiche le nombre d'entrées effacées. Une sauvegarde du fichier
+  `hall.db` est copiée à côté (`hall.db.avant-vidage-AAAA-MM-JJ`) avant l'effacement, pour pouvoir revenir en arrière.
+- Le bouton n'est ni proposé ni actif dans le jeu lui-même : seulement dans `admin.html` (non déployé).
+- Journal : le serveur note le vidage (date, nombre d'entrées), sans aucune donnée de joueur.
+
+### Critères d'acceptation
+1. [ ] Les six tours d'origine, le Poison et le Phare lisent leurs chiffres dans `REGLAGES_TOURS_DEFAUT` ; après `appliquerReglagesTours`, `TOURS` change et `reglagesToursModifies()` vaut vrai. — *Test.*
+2. [ ] Un nombre absurde (négatif, `NaN`, texte, trop grand) est rejeté et la valeur du dépôt reste. — *Test.*
+3. [ ] Avec des tours modifiées, une partie gagnée n'enregistre rien et n'ouvre pas le hall ; avec les valeurs du dépôt, tout fonctionne comme avant. — *Test (`bilanPartie`, `scoreHall`).*
+4. [ ] `POST /api/admin/vider` sans jeton, avec un mauvais jeton, ou sans fichier de jeton : refusé (403 / 404), rien d'effacé ; avec le bon jeton : tous les classements sont vides et une copie de la base existe. — *Tests du serveur.*
+5. [ ] Par nginx public, `/api/admin/vider` répond 404 ; depuis `localhost:8028`, le bouton vide le hall local d'essai (`HALL_DB=/tmp/h.db`). — *Manipulation.*
+6. [ ] `npm test` et `npm run simulate` : repères inchangés. — *Tests.*
+
+### Décisions de Thibault
+- Réglages de **toutes** les tours dans `admin.html`.
+- Envois au hall refusés tant que les chiffres sont modifiés.
+- Vidage du hall par un bouton de la page admin (manuel, jamais automatique).
+- Le vidage efface **aussi les classements des enfants** (confirmé).
+
+### Question ouverte
+- (aucune)
+
