@@ -25,3 +25,10 @@ Fait : 2 tours (doses de poison cumulables ; Phare qui révèle les spectres, Si
 Fichiers : src/data/tours.js, src/sim/partie.js, src/ui/{clavier,fiches,interface}.js, src/main.js, src/render/{sprites,vue}.js, tools/hall/regles.json, tests/poison-phare.test.js.
 Piège : `degats: 0` obligatoire sur le Phare (sinon NaN dans les fiches) ; les tours sans `ultimes` exigent la garde dans `prixAmelioration` ; serveur du hall à mettre à jour avant le jeu.
 Prochaine étape : voir le rendu dans le navigateur (AZERTY, 2 rangées), puis `/realiser 026 lot 3` pour 3b.
+
+## 2026-12-01 — thnas — spec 025 avenant 1 : réglages des tours et vidage du hall
+Fait : `reglages-tours.js` (245 nombres réglables), section « Tours » dans admin.html, envois au hall refusés si chiffres modifiés, `POST /api/admin/vider` (jeton, 404 public, copie avant effacement), tests JS et Python.
+État : fini (branche empilée sur le lot 3a ; reste à relancer `installer.sh` sur thnas).
+Fichiers : src/data/reglages-tours.js, src/sim/hall.js, src/main.js, admin.html, tools/hall/{hall.py,installer.sh,tower-hall.conf}, tools/serveur.py, tests/reglages-tours.test.js.
+Piège : 8029 est le vrai hall sur thnas : un essai local y a écrit une entrée « Alice » (à retirer avec `sudo tower-hall liste` puis `retirer <n>`) ; ne jamais `pkill -f` par motif.
+Prochaine étape : valider l'avenant en jeu, puis `/realiser 026 lot 3` (3b).

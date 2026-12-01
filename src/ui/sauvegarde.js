@@ -30,3 +30,19 @@ export function enregistrerReglages(r) {
 export function effacerReglages() {
   try { localStorage.removeItem(CLE_REGLAGES); } catch { /* rien à faire */ }
 }
+
+// Réglages des tours (spec 025, avenant 1) : même principe, clé à part.
+const CLE_REGLAGES_TOURS = 'tours-du-royaume-reglages-tours';
+
+export function chargerReglagesTours() {
+  try { return JSON.parse(localStorage.getItem(CLE_REGLAGES_TOURS) || 'null'); } catch { return null; }
+}
+
+export function enregistrerReglagesTours(r) {
+  try { localStorage.setItem(CLE_REGLAGES_TOURS, JSON.stringify(r)); return true; } catch { return false; }
+}
+
+export function effacerReglagesTours() {
+  try { localStorage.removeItem(CLE_REGLAGES_TOURS); } catch { /* rien à faire */ }
+}
+

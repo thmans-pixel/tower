@@ -18,10 +18,18 @@
   textarea { width: 100%; height: 9em; background: #1a110a; color: #cfe8cf; border: 1px solid #6b4a2c; font: 13px monospace; }
   small { color: #c9b48f; }
   .calcule td { color: #d9c9a8; }
+  details.tour { margin: 8px 0; border: 1px solid #4a3320; border-radius: 6px; padding: 4px 10px; }
+  details.tour summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
+  .groupe { margin: 8px 0; } .groupe h4 { margin: 4px 0; font-size: 14px; color: #ffb347; }
+  .champs { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+  .champs label { display: flex; flex-direction: column; font-size: 13px; color: #c9b48f; }
+  .champs input { width: 6.5em; text-align: right; }
+  .danger { border: 2px solid #b03a2a; border-radius: 6px; padding: 8px 14px; margin-top: 28px; }
+  button.danger { background: #b03a2a; color: #fff; }
 </style>
 </head>
 <body>
-<h1>Réglages de la difficulté</h1>
+<h1>Réglages de la difficulté et des tours</h1>
 <p><small>Page d'essai (spec 025) : les chiffres sont gardés dans ce navigateur et appliqués au jeu de la même adresse.
 Tant qu'ils diffèrent de ceux du dépôt, les parties ne comptent ni pour la progression ni pour le hall of fame.
 Quand les chiffres sont bons, « Copier le JSON » et donne-le à Claude pour les inscrire dans <code>src/data/difficultes.js</code>.</small></p>
@@ -36,6 +44,11 @@ Quand les chiffres sont bons, « Copier le JSON » et donne-le à Claude pour le
 <h2>Résultat, Prestige 1 à 10</h2>
 <table id="calcul"><thead><tr><th></th><th>PV ×</th><th>Effectif ×</th><th>Or monstres ×</th><th>Vies</th><th>Attente (s)</th></tr></thead><tbody></tbody></table>
 
+<h2>Tours</h2>
+<p><small>Un champ par nombre de <code>src/data/tours.js</code> (prix, cadence, portée, effets). Un champ orangé diffère du dépôt.
+Les noms et les textes ne se règlent pas ici. Une fois les chiffres bons, copie le JSON des tours et donne-le à Claude pour les inscrire.</small></p>
+<div id="tours"></div>
+
 <p>
   <button id="b-enregistrer">Enregistrer et appliquer</button>
   <button id="b-defaut" class="second">Revenir aux valeurs du dépôt</button>
@@ -45,10 +58,26 @@ Quand les chiffres sont bons, « Copier le JSON » et donne-le à Claude pour le
 <h2>JSON</h2>
 <textarea id="json" spellcheck="false"></textarea>
 <p><button id="b-charger" class="second">Appliquer le JSON ci-dessus</button></p>
+<h2>JSON des tours (seulement ce qui change)</h2>
+<textarea id="json-tours" spellcheck="false"></textarea>
+<p><button id="b-copier-tours" class="second">Copier le JSON des tours</button> <button id="b-charger-tours" class="second">Appliquer le JSON des tours</button></p>
+
+<div class="danger">
+  <h2 style="margin-top:0">Vider le hall of fame</h2>
+  <p><small>Après de nouveaux chiffres, les anciens records ne sont plus comparables. Cela efface <b>tous</b> les classements,
+  <b>enfants compris</b>, après une copie de la base sur le serveur. Sans retour dans le jeu. Ne marche que depuis le serveur lui-même
+  (<code>tools/serveur.py</code>, port 8028), jamais depuis internet. Jeton : <code>sudo cat /var/lib/tower/hall/admin.jeton</code>.</small></p>
+  <p><label>Jeton <input id="jeton" type="password" autocomplete="off" style="width:16em;text-align:left"></label>
+     <label>Tape VIDER <input id="confirmation" autocomplete="off" style="width:7em;text-align:left"></label>
+     <button id="b-vider" class="danger">Vider le hall of fame</button></p>
+  <p id="resultat-vidage" role="status"></p>
+</div>
 
 <script type="module">
 import { REGLAGES_DEFAUT, reglagesValides, appliquerReglages, calculerPrestige, reglagesModifies, DIFFICULTES } from './src/data/difficultes.js';
-import { chargerReglages, enregistrerReglages, effacerReglages } from './src/ui/sauvegarde.js';
+import { REGLAGES_TOURS_DEFAUT, reglagesToursValides, appliquerReglagesTours, differencesTours } from './src/data/reglages-tours.js';
+import { TOURS, ORDRE_TOURS } from './src/data/tours.js';
+import { chargerReglages, enregistrerReglages, effacerReglages, chargerReglagesTours, enregistrerReglagesTours, effacerReglagesTours } from './src/ui/sauvegarde.js';
 
 const $ = (id) => document.getElementById(id);
 const NOMS = { facile: 'Facile', normal: 'Normal', difficile: 'Difficile' };
@@ -60,6 +89,55 @@ const FORMULE = [
   ['compteDepart', 'Attente de départ (s)', 1], ['compteMin', 'Attente minimale (s)', 1],
 ];
 let courant = reglagesValides(chargerReglages());
+let courantTours = reglagesToursValides(chargerReglagesTours());
+
+// ---- tours : un champ par nombre, regroupés par tour puis par niveau
+const LIBELLES = {
+  prix: 'Prix', degats: 'Dégâts', cadence: 'Cadence (s)', portee: 'Portée (px)', porteeMin: 'Angle mort (px)', zone: 'Zone (px)',
+  ralenti: 'Ralenti', duree: 'Durée (s)', gel: 'Gel (s)', etourdit: 'Étourdit (s)', perce: 'Perce l’armure', transperce: 'Transperce (px)',
+  salve: 'Salve', aura: 'Aura', dps: 'Dégâts/s', doses: 'Doses', nombre: 'Nombre', baisse: 'Perte par saut', saut: 'Saut (px)',
+  facteur: 'Facteur', propage: 'Propage (px)', rayon: 'Rayon (px)', tous: 'Un tir sur', execute: 'Achève sous', fragilise: 'Fragilise',
+  gelBoss: 'Gel du boss', gelZone: 'Gèle voisins (px)', second: 'Second obus (s)', etourdirBoss: 'Étourdit le boss (s)', signal: 'Signal',
+};
+const NOM_GROUPE = (k, g) => {
+  const d = TOURS[k], sp = (v) => d.specialisations[v].nom;
+  return { prix: 'Prix', n0: 'Niveau 1', n1: 'Niveau 2', sa: `Niveau 3 · A · ${sp('a')}`, sb: `Niveau 3 · B · ${sp('b')}`,
+    ua: d.ultimes ? `Niveau 4 · A · ${d.ultimes.a.nom}` : '', ub: d.ultimes ? `Niveau 4 · B · ${d.ultimes.b.nom}` : '' }[g];
+};
+function groupeDe(reste) {   // « niveaux.0.degats » → ['n0', 'degats']
+  let m;
+  if ((m = /^niveaux\.(\d)\.(.+)$/.exec(reste))) return ['n' + m[1], m[2]];
+  if ((m = /^specialisations\.([ab])\.(.+)$/.exec(reste))) return ['s' + m[1], m[2]];
+  if ((m = /^ultimes\.([ab])\.(.+)$/.exec(reste))) return ['u' + m[1], m[2]];
+  return ['prix', reste === 'prix' ? 'prix' : reste === 'prixUltime' ? 'prix de l’ultime' : 'amélioration ' + (Number(reste.split('.')[1]) + 2)];
+}
+const libelle = (f) => f.split('.').map((x) => LIBELLES[x] || x).join(' · ');
+const pasDe = (def) => (Number.isInteger(def) ? 1 : 0.01);
+
+function dessinerTours() {
+  const par = {};
+  for (const chemin of Object.keys(REGLAGES_TOURS_DEFAUT)) {
+    const [k, ...r] = chemin.split('.');
+    const [g, f] = groupeDe(r.join('.'));
+    ((par[k] ??= {})[g] ??= []).push([chemin, f]);
+  }
+  const ouverts = new Set([...document.querySelectorAll('details.tour[open]')].map((d) => d.dataset.tour));
+  $('tours').innerHTML = ORDRE_TOURS.map((k) => `<details class="tour" data-tour="${k}"${ouverts.has(k) ? ' open' : ''}><summary>${TOURS[k].nom}</summary>` +
+    ['prix', 'n0', 'n1', 'sa', 'sb', 'ua', 'ub'].filter((g) => par[k][g]).map((g) => `<div class="groupe"><h4>${NOM_GROUPE(k, g)}</h4><div class="champs">` +
+      par[k][g].map(([chemin, f]) => `<label>${libelle(f)}<input type="number" step="${pasDe(REGLAGES_TOURS_DEFAUT[chemin])}" data-t="${chemin}" value="${courantTours[chemin]}"${courantTours[chemin] !== REGLAGES_TOURS_DEFAUT[chemin] ? ' class="change"' : ''}></label>`).join('') +
+      '</div></div>').join('') + '</details>').join('');
+  deriveTours();
+}
+const nbChanges = () => Object.keys(differencesTours(courantTours)).length;
+function deriveTours() {
+  $('json-tours').value = JSON.stringify(differencesTours(courantTours), null, 2);
+  derive();
+}
+function lireTours() {
+  const brut = { ...courantTours };
+  document.querySelectorAll('input[data-t]').forEach((i) => { const v = parseFloat(i.value); if (Number.isFinite(v)) brut[i.dataset.t] = v; });
+  return reglagesToursValides(brut);
+}
 
 const champ = (v, def, pas, data) => `<input type="number" step="${pas}" value="${v}" data-${data}${v !== def ? ' class="change"' : ''}>`;
 
@@ -77,9 +155,9 @@ function derive() {
     return `<tr class="calcule"><td>Prestige ${i + 1}</td><td>${x.pv}</td><td>${x.nombre}</td><td>${x.gain}</td><td>${x.vies}</td><td>${x.compte}</td></tr>`;
   }).join('');
   $('json').value = JSON.stringify(courant, null, 2);
-  const actif = JSON.stringify(courant) !== JSON.stringify(REGLAGES_DEFAUT);
+  const nt = nbChanges(), actif = JSON.stringify(courant) !== JSON.stringify(REGLAGES_DEFAUT) || nt > 0;
   $('etat').className = 'etat' + (actif ? ' actif' : '');
-  $('etat').textContent = actif ? 'Différent du dépôt. Une fois enregistré, les parties jouées avec ces chiffres ne comptent pas.' : 'Valeurs identiques à celles du dépôt.';
+  $('etat').textContent = actif ? `Différent du dépôt${nt ? ` (${nt} nombre${nt > 1 ? 's' : ''} de tours)` : ''}. Une fois enregistré, les parties jouées avec ces chiffres ne comptent pas et rien ne part au hall of fame.` : 'Valeurs identiques à celles du dépôt.';
 }
 
 function lire() {
@@ -90,16 +168,45 @@ function lire() {
 }
 
 document.addEventListener('input', (e) => {
-  if (!e.target.matches('input[type=number]')) return;
+  if (e.target.matches('input[data-t]')) {
+    courantTours = lireTours(); deriveTours();
+    e.target.classList.toggle('change', parseFloat(e.target.value) !== REGLAGES_TOURS_DEFAUT[e.target.dataset.t]);
+    return;
+  }
+  if (!e.target.matches('input[type=number][data-d], input[type=number][data-f]')) return;
   courant = lire(); derive();   // les champs ne sont pas refaits : le curseur reste en place
   const d = e.target.dataset, def = d.d ? REGLAGES_DEFAUT.base[d.d][d.c] : REGLAGES_DEFAUT.prestige[d.f];
   e.target.classList.toggle('change', parseFloat(e.target.value) !== def);
 });
-$('b-enregistrer').onclick = () => { courant = lire(); if (JSON.stringify(courant) === JSON.stringify(REGLAGES_DEFAUT)) effacerReglages(); else enregistrerReglages(courant); dessiner(); };
-$('b-defaut').onclick = () => { effacerReglages(); courant = reglagesValides(null); dessiner(); };
+$('b-enregistrer').onclick = () => {
+  courant = lire(); courantTours = lireTours();
+  if (JSON.stringify(courant) === JSON.stringify(REGLAGES_DEFAUT)) effacerReglages(); else enregistrerReglages(courant);
+  if (nbChanges() === 0) effacerReglagesTours(); else enregistrerReglagesTours(differencesTours(courantTours));
+  dessiner(); dessinerTours();
+};
+$('b-defaut').onclick = () => { effacerReglages(); effacerReglagesTours(); courant = reglagesValides(null); courantTours = reglagesToursValides(null); dessiner(); dessinerTours(); };
+$('b-copier-tours').onclick = async () => { try { await navigator.clipboard.writeText($('json-tours').value); } catch { $('json-tours').select(); document.execCommand('copy'); } };
+$('b-charger-tours').onclick = () => { try { courantTours = reglagesToursValides(JSON.parse($('json-tours').value)); } catch { alert('JSON illisible.'); return; } dessinerTours(); };
+
+// Vidage du hall of fame (spec 025, avenant 1) : le jeton reste dans ce champ, jamais enregistré.
+$('b-vider').onclick = async () => {
+  const res = $('resultat-vidage');
+  if ($('confirmation').value !== 'VIDER') { res.textContent = 'Tape VIDER (en majuscules) pour confirmer.'; return; }
+  if (!$('jeton').value) { res.textContent = 'Il manque le jeton.'; return; }
+  res.textContent = 'En cours…';
+  try {
+    const r = await fetch('/api/admin/vider', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jeton-Admin': $('jeton').value }, body: JSON.stringify({ confirmation: 'VIDER' }) });
+    const d = await r.json().catch(() => ({}));
+    res.textContent = r.ok ? `Hall vidé : ${d.effaces} entrée(s) effacée(s). Copie de la base : ${d.copie}` :
+      r.status === 404 ? 'Route introuvable : le serveur n’a pas de jeton installé, ou cette page ne passe pas par tools/serveur.py.' :
+      r.status === 403 ? 'Jeton refusé.' : `Échec (${r.status}) ${d.erreur || ''}`;
+    if (r.ok) { $('confirmation').value = ''; $('jeton').value = ''; }
+  } catch { res.textContent = 'Le serveur ne répond pas.'; }
+};
 $('b-copier').onclick = async () => { try { await navigator.clipboard.writeText($('json').value); } catch { $('json').select(); document.execCommand('copy'); } };
 $('b-charger').onclick = () => { try { courant = reglagesValides(JSON.parse($('json').value)); } catch { alert('JSON illisible.'); return; } dessiner(); };
 dessiner();
+dessinerTours();
 </script>
 </body>
 </html>

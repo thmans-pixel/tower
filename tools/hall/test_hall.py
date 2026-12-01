@@ -296,6 +296,51 @@ class Http(Base):
         self.assertEqual(self.appel('POST', '/api/hall', camp('Alice', 10), {'X-Real-IP': '8.8.8.8'})[0], 200)
 
 
+class Vidage(Http):
+    """Spec 025, avenant 1 : POST /api/admin/vider (critère 4)."""
+
+    def jeton(self, texte='secret-de-test'):
+        with open(self.hall.jeton_chemin, 'w', encoding='utf-8') as f:
+            f.write(texte + '\n')
+
+    def remplir(self):
+        self.hall.envoyer(camp('Alice', 10))
+        self.hall.envoyer({'pseudo': 'Bob', 'enfant': True, 'classement': 'campagne', 'carte': 'prairie', 'difficulte': 'normal', 'valeur': 5})
+
+    def test_sans_fichier_de_jeton_la_route_n_existe_pas(self):
+        self.remplir()
+        self.assertEqual(self.appel('POST', '/api/admin/vider', {'confirmation': 'VIDER'}, {'X-Jeton-Admin': 'x'})[0], 404)
+        self.assertEqual(len(self.hall.liste()), 2)
+
+    def test_mauvais_jeton_ou_sans_jeton_refuse(self):
+        self.jeton(); self.remplir()
+        self.assertEqual(self.appel('POST', '/api/admin/vider', {'confirmation': 'VIDER'})[0], 403)
+        self.assertEqual(self.appel('POST', '/api/admin/vider', {'confirmation': 'VIDER'}, {'X-Jeton-Admin': 'autre'})[0], 403)
+        self.assertEqual(len(self.hall.liste()), 2)
+
+    def test_sans_confirmation_refuse(self):
+        self.jeton(); self.remplir()
+        for corps in ({}, {'confirmation': 'vider'}, b'pas du json'):
+            self.assertEqual(self.appel('POST', '/api/admin/vider', corps, {'X-Jeton-Admin': 'secret-de-test'})[0], 400)
+        self.assertEqual(len(self.hall.liste()), 2)
+
+    def test_bon_jeton_vide_tout_enfants_compris_avec_copie(self):
+        self.jeton(); self.remplir()
+        code, rep = self.appel('POST', '/api/admin/vider', {'confirmation': 'VIDER'}, {'X-Jeton-Admin': 'secret-de-test'})
+        self.assertEqual((code, rep['effaces']), (200, 2))
+        self.assertEqual(self.hall.liste(), [])
+        self.assertTrue(os.path.exists(rep['copie']))
+        copie = Hall(rep['copie'])
+        self.assertEqual(len(copie.liste()), 2)   # la copie garde ce qui a été effacé
+        # le hall reprend : on peut de nouveau envoyer
+        self.assertEqual(self.appel('POST', '/api/hall', camp('Alice', 3))[0], 200)
+
+    def test_get_ne_vide_rien(self):
+        self.jeton(); self.remplir()
+        self.assertEqual(self.appel('GET', '/api/admin/vider', None, {'X-Jeton-Admin': 'secret-de-test'})[0], 404)
+        self.assertEqual(len(self.hall.liste()), 2)
+
+
 class Coherence(unittest.TestCase):
     def test_regles_alignees_sur_le_jeu(self):
         """Mêmes cartes, difficultés et tours que le jeu."""

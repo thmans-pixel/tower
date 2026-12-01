@@ -64,12 +64,12 @@ car elle touche aussi le classement des enfants.
 - Journal : le serveur note le vidage (date, nombre d'entrées), sans aucune donnée de joueur.
 
 ### Critères d'acceptation
-1. [ ] Les six tours d'origine, le Poison et le Phare lisent leurs chiffres dans `REGLAGES_TOURS_DEFAUT` ; après `appliquerReglagesTours`, `TOURS` change et `reglagesToursModifies()` vaut vrai. — *Test.*
-2. [ ] Un nombre absurde (négatif, `NaN`, texte, trop grand) est rejeté et la valeur du dépôt reste. — *Test.*
-3. [ ] Avec des tours modifiées, une partie gagnée n'enregistre rien et n'ouvre pas le hall ; avec les valeurs du dépôt, tout fonctionne comme avant. — *Test (`bilanPartie`, `scoreHall`).*
-4. [ ] `POST /api/admin/vider` sans jeton, avec un mauvais jeton, ou sans fichier de jeton : refusé (403 / 404), rien d'effacé ; avec le bon jeton : tous les classements sont vides et une copie de la base existe. — *Tests du serveur.*
-5. [ ] Par nginx public, `/api/admin/vider` répond 404 ; depuis `localhost:8028`, le bouton vide le hall local d'essai (`HALL_DB=/tmp/h.db`). — *Manipulation.*
-6. [ ] `npm test` et `npm run simulate` : repères inchangés. — *Tests.*
+1. [x] Les six tours d'origine, le Poison et le Phare lisent leurs chiffres dans `REGLAGES_TOURS_DEFAUT` ; après `appliquerReglagesTours`, `TOURS` change et `reglagesToursModifies()` vaut vrai. — *Test.*
+2. [x] Un nombre absurde (négatif, `NaN`, texte, trop grand) est rejeté et la valeur du dépôt reste. — *Test.*
+3. [x] Avec des tours modifiées, une partie gagnée n'enregistre rien et n'ouvre pas le hall ; avec les valeurs du dépôt, tout fonctionne comme avant. — *Test (`bilanPartie`, `scoreHall`).*
+4. [x] `POST /api/admin/vider` sans jeton, avec un mauvais jeton, ou sans fichier de jeton : refusé (403 / 404), rien d'effacé ; avec le bon jeton : tous les classements sont vides et une copie de la base existe. — *Tests du serveur.*
+5. [~] Par nginx public, `/api/admin/vider` répond 404 ; depuis `localhost:8028`, le bouton vide le hall local d'essai (`HALL_DB=/tmp/h.db`). — *Manipulation.*
+6. [x] `npm test` et `npm run simulate` : repères inchangés. — *Tests.*
 
 ### Décisions de Thibault
 - Réglages de **toutes** les tours dans `admin.html`.
@@ -79,4 +79,20 @@ car elle touche aussi le classement des enfants.
 
 ### Question ouverte
 - (aucune)
+
+### Livraison de l'avenant 1 (2026-12-01)
+- **Fait** : `src/data/reglages-tours.js` (`REGLAGES_TOURS_DEFAUT` = table plate chemin → nombre, 245 nombres ; `reglagesToursValides`,
+  `appliquerReglagesTours`, `differencesTours`, `reglagesToursModifies` ; bornes par nom de champ, compteurs arrondis, cadence ≥ 0,05 s) ;
+  stockage `tours-du-royaume-reglages-tours` (seulement les différences) ; `main.js` les applique au démarrage et ferme records, étoiles
+  et hall comme pour la difficulté ; `scoreHall` renvoie aussi `[]` (défense dans la logique). `admin.html` : section « Tours » (une
+  tour par bloc repliable, niveaux 1 à 4), JSON des seules différences, état commun avec la difficulté, bouton « Vider le hall of fame »
+  (jeton en mémoire de l'onglet, confirmation `VIDER`). Serveur : `POST /api/admin/vider` (`hall.py`, jeton `admin.jeton` à côté de la base,
+  404 sans fichier, 403 mauvais jeton, 400 sans confirmation, copie `hall.db.avant-vidage-AAAA-MM-JJ` avant l'effacement, journal sans
+  donnée de joueur) ; `installer.sh` crée le jeton ; `tower-hall.conf` renvoie 404 pour `/api/admin/` ; `tools/serveur.py` transmet le jeton
+  et lit `HALL_PORT`. Tests : `tests/reglages-tours.test.js`, `tools/hall/test_hall.py` (classe `Vidage`).
+- **À faire sur thnas** : relancer `sudo bash /var/lib/tower/source/tools/hall/installer.sh` (crée le jeton, pose la règle nginx), puis
+  `sudo cat /var/lib/tower/hall/admin.jeton`. Le critère 5 (404 en public, bouton depuis le serveur) se vérifie là, à la main : essai local
+  fait avec un hall d'essai (`HALL_PORT=8039 HALL_DB=/tmp/h.db`), vidage et copie corrects.
+- **Piège** : sur thnas le port 8029 est le **vrai** hall. Pour essayer en local, toujours `HALL_PORT=8039 HALL_DB=…` pour le hall **et** pour
+  `tools/serveur.py`, sinon un envoi d'essai arrive en production.
 

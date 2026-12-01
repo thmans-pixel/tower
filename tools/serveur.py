@@ -22,13 +22,17 @@ class SansCache(SimpleHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
 
-    # /api/ : renvoyé vers le hall of fame local (tools/hall/hall.py serveur, port 8029), comme le fait nginx en ligne.
+    # /api/ : renvoyé vers le hall of fame local (tools/hall/hall.py serveur, port HALL_PORT, 8029 par défaut), comme le fait nginx en ligne.
+    # Sur thnas, 8029 est le VRAI hall : pour essayer, lancer les deux avec HALL_PORT=8039 HALL_DB=/tmp/h.db.
     def api(self):
         taille = int(self.headers.get("Content-Length") or 0)
         corps = self.rfile.read(taille) if taille else None
         try:
-            c = http.client.HTTPConnection("127.0.0.1", 8029, timeout=5)
-            c.request(self.command, self.path, body=corps, headers={"Content-Type": "application/json"})
+            c = http.client.HTTPConnection("127.0.0.1", int(os.environ.get("HALL_PORT", "8029")), timeout=5)
+            entetes = {"Content-Type": "application/json"}
+            if self.headers.get("X-Jeton-Admin"):   # vidage du hall depuis admin.html (spec 025)
+                entetes["X-Jeton-Admin"] = self.headers["X-Jeton-Admin"]
+            c.request(self.command, self.path, body=corps, headers=entetes)
             r = c.getresponse()
             data = r.read()
             self.send_response(r.status)

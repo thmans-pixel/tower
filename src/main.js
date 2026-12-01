@@ -12,8 +12,9 @@ import { etoilesPartie, enregistrerVictoire, enregistrerInfini, enregistrerAleat
 import { genererCarte } from './sim/generateur.js';
 import { scoreInfini } from './sim/partie.js';
 import { HallUi } from './ui/hall.js';
-import { charger, enregistrer, effacer, chargerReglages } from './ui/sauvegarde.js';
-import { appliquerReglages, reglagesModifies } from './data/difficultes.js';
+import { charger, enregistrer, effacer, chargerReglages, chargerReglagesTours } from './ui/sauvegarde.js';
+import { appliquerReglages, reglagesModifies as difficulteModifiee } from './data/difficultes.js';
+import { appliquerReglagesTours, reglagesToursModifies } from './data/reglages-tours.js';
 import { fusionner } from './sim/transfert.js';
 import { chargerDecors } from './render/decors.js';
 import { chargerModeles } from './render/modeles.js';
@@ -27,6 +28,9 @@ import { rangDeTouche } from './ui/clavier.js';
 
 // Spec 025 : réglages essayés depuis admin.html ; la partie jouée avec eux ne compte pas (bilanPartie, hall).
 if (chargerReglages()) appliquerReglages(chargerReglages());
+if (chargerReglagesTours()) appliquerReglagesTours(chargerReglagesTours());
+/** Chiffres d'essai (difficulté ou tours) : rien n'est enregistré et rien ne part au hall of fame. */
+const reglagesModifies = () => difficulteModifiee() || reglagesToursModifies();
 if (reglagesModifies()) {
   const bandeau = document.createElement('p');
   bandeau.textContent = 'Réglages d’essai actifs (admin.html) : les parties ne comptent pas.';

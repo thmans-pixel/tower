@@ -24,6 +24,13 @@ id tower-hall >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/
 install -d -o tower-hall -g tower-hall -m 750 /var/lib/tower/hall
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B -m unittest discover -s "$ICI" >/dev/null
 
+# Jeton du bouton « Vider le hall » de admin.html (spec 025) : créé une fois, jamais écrasé, lisible par le seul service.
+if [ ! -s /var/lib/tower/hall/admin.jeton ]; then
+  head -c 32 /dev/urandom | base64 | tr -d '=+/\n' > /var/lib/tower/hall/admin.jeton
+  chown tower-hall:tower-hall /var/lib/tower/hall/admin.jeton
+  chmod 600 /var/lib/tower/hall/admin.jeton
+  echo "Jeton d'administration créé : sudo cat /var/lib/tower/hall/admin.jeton"
+fi
 install -m 644 "$ICI/tower-hall.service" /etc/systemd/system/tower-hall.service
 install -m 644 "$ICI/tower-hall.conf" "$NGINX_DIR/tower-hall.conf"
 
@@ -48,4 +55,5 @@ systemctl reload nginx
 sleep 1
 curl -fsS "http://127.0.0.1:8029/api/hall?classement=tour" >/dev/null
 echo "Hall of fame en service (127.0.0.1:8029, base /var/lib/tower/hall/hall.db)."
+echo "Vidage depuis admin.html : jeton dans /var/lib/tower/hall/admin.jeton (sudo cat), route fermée au public par nginx."
 echo "Modération : sudo tower-hall liste   |   sudo tower-hall retirer <n>   |   sudo tower-hall retirer-pseudo <pseudo>   |   sudo tower-hall vider <classement> --oui"
