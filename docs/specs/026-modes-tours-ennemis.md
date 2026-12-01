@@ -264,11 +264,11 @@ Chacun se vérifie par un test automatique (`npm test`) ou une manipulation pré
 **Lot 3**
 10. [x] Le poison se cumule jusqu'à 5 doses et blesse un golem sans tenir compte de son armure. — *Test.*
 11. [x] Un spectre invisible à portée d'un Phare est visé par des Archers ; hors de sa portée, non. — *Test.*
-12. [ ] Une Garnison garde des soldats sur le chemin ; détruits, ils reviennent 12 s plus tard ; le boss les écrase. — *Test.*
-13. [ ] Une Tour d'or de niveau 1 verse 20 or au bilan de chaque vague, rien en Budget fixe. — *Test.*
+12. [x] Une Garnison garde des soldats sur le chemin ; détruits, ils reviennent 12 s plus tard ; le boss les écrase. — *Test.*
+13. [x] Une Tour d'or de niveau 1 verse 20 or au bilan de chaque vague, rien en Budget fixe. — *Test.*
 14. [~] Les touches 7, 8, 9, 0 choisissent les quatre nouvelles tours ; M et R les pouvoirs ; B le mur du labyrinthe.
     — *Manipulation au clavier AZERTY.*
-15. [~] Le serveur du hall accepte un envoi « tour » avec la Garnison ; le test des listes communes jeu / serveur passe.
+15. [x] Le serveur du hall accepte un envoi « tour » avec la Garnison ; le test des listes communes jeu / serveur passe.
     — *`python3 -m unittest discover -s tools/hall` et `npm test`.*
 16. [x] En prestige, une nouvelle tour au niveau 3 ne propose pas d'amélioration. — *Test.*
 17. [x] Repères du joueur automatique (Prairie, Désert, Montagne, labyrinthe) inchangés à ± 1 vie. — *`npm run simulate`.*
@@ -415,3 +415,21 @@ Puis spec 027 : multijoueur en ligne (coop, duel), code de salon.
   boutique sur deux rangées (largeur ≤ 860 px et mobile) ; équilibre réel du Poison (chiffres de départ, le joueur automatique ne le pose pas).
 - Repères du joueur automatique inchangés (Prairie posé perd vague 18, pressé 20). `npm test` : les 6 mêmes fichiers en échec
   (`structuredClone` absent de Node 16 sur thnas), les autres passent.
+### Lot 3b — Garnison et Tour d'or (2026-12-01)
+- **Fait** : `TOURS.garnison` (120 or) et `TOURS.tresor` (150 or, clé `tresor` pour le hall), 10 tours dans `ORDRE_TOURS` (touches 9 et 0).
+  Garnison : groupe de soldats dans `s.renforts` (champ `tour`, `t: Infinity`), créé et ajusté chaque image par `garnisons` (PV gagnés à
+  l'amélioration, replacé quand le chemin change dans le labyrinthe, retiré à la vente, retour après `retour` s dans `t.relais`) ; même
+  blocage, même écrasement par le boss que les Renforts, dégâts comptés pour la tour (couronnes). Pose refusée à plus de 2 cases du chemin
+  (`raisonPose(..., sorte)` → `'chemin'`). `deplacerSoldats(s, id, c, r)` + bouton « Déplacer les soldats » (`ui.deplacer`). Les soldats
+  des Renforts du joueur gardent leurs chiffres (`pvS`, `dpsS`, `coupE`, `armure` portés par le groupe).
+  Tour d'or : `revenuTresor(s, t)` versé dans `bilanVagues` après la prime, hors compensation d'or, rien si `s.budgetFixe` (le mode
+  vient au lot 5) ; Comptoir compte les tués à 120 px (`t.tues`, `noterTue`, aussi les mises à terre du labyrinthe). Événement `revenuTresor`.
+  Fiches, panneau, sprites en code, son, `regles.json` (`garnison`, `tresor`). Tests : `tests/garnison-tresor.test.js`.
+- **Choix à valider** (la spec ne les donnait pas) : prix des améliorations Garnison 90 / 150 et Tour d'or 120 / 200 ; Chevaliers 10 dégâts/s par
+  soldat ; dégâts des soldats « par soldat » ; pas de soin des soldats blessés (seul un groupe détruit revient plein) ; « 50 au plus » de la
+  Banque s'entend pour le versement entier ; les soldats d'une Garnison redisent « Renforts ! » à chaque retour.
+- **Écart** : critère 14 reste `[~]` (touches 9 et 0 au clavier AZERTY à essayer à la main).
+- **Serveur à mettre à jour avant le jeu** : `regles.json` change (`sudo bash /var/lib/tower/source/tools/hall/mettre-a-jour.sh`).
+- **À vérifier à la main** : aspect des deux sprites, des soldats en 3 et en 2, du bouton « Déplacer les soldats », boutique à dix boutons
+  (étroit, mobile) ; équilibre réel (le joueur automatique ne les pose pas : repères inchangés, Prairie posé perd vague 18, pressé 20).
+

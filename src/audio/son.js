@@ -155,6 +155,7 @@ export class Son {
         case 'vague': this.cloche(392, 1.4, 0.07); this.cloche(392, 1.4, 0.05, 0.45); break;   // cloche du château
         case 'tpUse': [440, 330, 220].forEach((f, i) => this.ton('triangle', f, f * 0.7, 0.18, 0.04, i * 0.1)); break;
         case 'tourDeLaVague': [1047, 1319, 1568, 2093].forEach((f, i) => this.cloche(f, 0.45, 0.025, 0.25 + i * 0.07)); break;
+        case 'revenuTresor': [1319, 1760, 2093].forEach((f, i) => this.ton('triangle', f, f, 0.1, 0.03, 0.4 + i * 0.05)); break;
         case 'finVague': [784, 988, 1175].forEach((f, i) => this.cloche(f, 0.5, 0.03, i * 0.08)); break;
         case 'soin': if (e.soignes && this.libre('soin', 300)) this.ton('sine', 600, 900, 0.2, 0.03, 0, 0.04); break;
         case 'boss': [110, 98, 82].forEach((f, i) => { this.ton('sawtooth', f, f, 0.55, 0.06, i * 0.45); this.ton('sine', f / 2, f / 2, 0.6, 0.12, i * 0.45); }); break;

@@ -107,6 +107,30 @@ export const TOURS = {
       b: { nom: 'Signal', resume: 'Les ennemis proches subissent + 15 % de dégâts', description: 'Désigne les ennemis à sa portée : toutes les tours leur font 15 % de dégâts en plus.', phare: true, degats: 0, portee: 160, signal: 0.15 },
     },
   },
+  garnison: {
+    nom: 'Garnison', touche: '9', prix: 120, ameliorations: [90, 150], volants: false, degat: 'physique',
+    resume: 'Des soldats gardent le chemin en permanence',
+    niveaux: [
+      { passif: true, degats: 0, portee: 80, garnison: { soldats: 2, pv: 80, dps: 6, armure: 0, retour: 12 }, description: 'Deux soldats gardent en permanence le point du chemin le plus proche : ils arrêtent les ennemis au sol et les combattent. Détruits, ils reviennent 12 s plus tard. Le boss les écrase.' },
+      { passif: true, degats: 0, portee: 80, garnison: { soldats: 2, pv: 130, dps: 10, armure: 0, retour: 12 }, description: 'Des soldats mieux équipés : plus de vie et de force.' },
+    ],
+    specialisations: {
+      a: { nom: 'Chevaliers', resume: 'Trois chevaliers cuirassés', description: 'Trois chevaliers solides, protégés par une armure qui adoucit les coups reçus.', passif: true, degats: 0, portee: 80, garnison: { soldats: 3, pv: 220, dps: 10, armure: 0.3, retour: 12 } },
+      b: { nom: 'Lanciers', resume: 'Deux lanciers qui frappent fort', description: 'Deux lanciers aux dégâts très élevés : ils font fondre les ennemis qu’ils bloquent.', passif: true, degats: 0, portee: 80, garnison: { soldats: 2, pv: 140, dps: 22, armure: 0, retour: 12 } },
+    },
+  },
+  tresor: {
+    nom: 'Tour d’or', touche: '0', prix: 150, ameliorations: [120, 200], volants: false, degat: 'aucun',
+    resume: 'Verse de l’or à la fin de chaque vague',
+    niveaux: [
+      { passif: true, degats: 0, portee: 0, revenu: { base: 20 }, description: 'N’attaque pas. Verse 20 or à la fin de chaque vague (aucun or en mode « Budget fixe »).' },
+      { passif: true, degats: 0, portee: 0, revenu: { base: 35 }, description: 'Des coffres plus pleins : 35 or à la fin de chaque vague.' },
+    ],
+    specialisations: {
+      a: { nom: 'Banque', resume: '40 or + 3 % de l’or en réserve (50 au plus)', description: 'Verse 40 or et 3 % de l’or que vous avez en réserve, 50 or au plus par vague.', passif: true, degats: 0, portee: 0, revenu: { base: 40, part: 0.03, plafond: 50 } },
+      b: { nom: 'Comptoir', resume: '30 or + 1 or par ennemi tué tout près', description: 'Verse 30 or, plus 1 or par ennemi tué à 3 cases ou moins de la tour depuis le dernier versement.', passif: true, degats: 0, portee: 120, revenu: { base: 30, parTue: 1, rayon: 120 } },
+    },
+  },
 };
 
 // Niveau ultime (spec 023, niveau 4) : réservé aux prestiges. Il prolonge la spécialisation choisie (`a` ou `b`) pour `prixUltime`
@@ -138,7 +162,7 @@ const ULTIMES = {
 // Les tours de la spec 026 (Poison, Phare…) s'arrêtent au niveau 3 : pas d'`ultimes`.
 for (const [k, u] of Object.entries(ULTIMES)) { TOURS[k].prixUltime = u.prix; TOURS[k].ultimes = { a: u.a, b: u.b }; }
 
-export const ORDRE_TOURS = ['archers', 'canon', 'givre', 'mage', 'baliste', 'tempete', 'poison', 'phare'];
+export const ORDRE_TOURS = ['archers', 'canon', 'givre', 'mage', 'baliste', 'tempete', 'poison', 'phare', 'garnison', 'tresor'];
 
 export const CIBLAGES = {
   premier: 'Premier',

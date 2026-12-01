@@ -200,6 +200,8 @@ class Bornes(Base):
         t = {'pseudo': 'Alice', 'enfant': False, 'classement': 'tour', 'carte': 'prairie', 'difficulte': 'normal',
              'mode': 'campagne', 'tour': 'poison', 'vagues': 20, 'valeur': 1500}
         self.hall.envoyer(t)
+        self.hall.envoyer({**t, 'tour': 'garnison'})
+        self.hall.envoyer({**t, 'tour': 'tresor'})
         self.refus({**t, 'tour': 'garde'}, 'tour')
 
     def test_champs_inconnus_ou_manquants(self):

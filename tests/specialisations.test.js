@@ -30,11 +30,11 @@ function tirs(s, secondes) {
   for (let i = 0; i < Math.round(secondes * 60); i++) combattre(s);
 }
 
-test('huit tours, chacune avec deux niveaux et deux spécialisations nommées, touches 1 à 8', () => {
-  assert.deepEqual(ORDRE_TOURS, ['archers', 'canon', 'givre', 'mage', 'baliste', 'tempete', 'poison', 'phare']);
+test('dix tours, chacune avec deux niveaux et deux spécialisations nommées, touches 1 à 9 puis 0', () => {
+  assert.deepEqual(ORDRE_TOURS, ['archers', 'canon', 'givre', 'mage', 'baliste', 'tempete', 'poison', 'phare', 'garnison', 'tresor']);
   ORDRE_TOURS.forEach((s, i) => {
     const d = TOURS[s];
-    assert.equal(d.touche, String(i + 1));
+    assert.equal(d.touche, String((i + 1) % 10));
     assert.equal(d.niveaux.length, 2);
     assert.ok(d.specialisations.a.nom && d.specialisations.b.nom);
     assert.equal(d.ameliorations.length, 2);

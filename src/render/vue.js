@@ -272,6 +272,9 @@ export class Vue {
           this.couronnes.push({ x: e.x, y: e.y, t: 0, vie: 4 });
           this.texte(e.x, e.y - 36, '+' + e.or, '#f2c14e');
           break;
+        case 'revenuTresor':
+          this.texte(e.x, e.y - 40, '+' + e.or + ' or', '#f2c14e'); this.eclater(e.x, e.y - 30, '#f2c14e', 8); this.eclater(e.x, e.y - 30, '#fff1a8', 4);
+          break;
         case 'finVague': this.bandeau = { texte: 'Vague ' + e.vague + ' terminée', sous: '+' + e.or + ' or', t: 0, vie: 1.8 }; break;
         case 'bonusAppel': this.texte(W - 120, H - 30, '+' + e.or + ' or', '#f2c14e'); break;
         default:
@@ -527,7 +530,7 @@ export class Vue {
   /** Groupe de renforts : un ou deux soldats selon les PV restants, barre de vie commune. */
   soldats(gr) {
     const g = this.g;
-    const n = Math.ceil(gr.pv / POUVOIRS.renforts.pv);
+    const n = Math.ceil(gr.pv / gr.pvS);
     for (let i = 0; i < n; i++) {
       const sp = spriteEnnemi('soldat', gr.coup > 0 ? Math.floor(this.horloge * 10) % 2 : 0);
       const x = gr.x + (i - (n - 1) / 2) * 16;

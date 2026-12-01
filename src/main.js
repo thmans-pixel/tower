@@ -2,7 +2,7 @@
 import { W, H, T, DT, COLS, ROWS } from './sim/const.js';
 import { CARTES } from './data/cartes.js';
 import { TOURS, ORDRE_TOURS, prixDirect } from './data/tours.js';
-import { nouvellePartie, avancer, poser, poserEvoluee, ameliorer, vendre, cibler, appelerVague, peutPoser, lancerMeteores, appelerRenforts, pouvoirPret,
+import { nouvellePartie, avancer, poser, poserEvoluee, ameliorer, vendre, cibler, appelerVague, peutPoser, lancerMeteores, appelerRenforts, deplacerSoldats, pouvoirPret,
   poserMur, vendreMur, annulerPrevu, raisonPose, caseLibre } from './sim/partie.js';
 import { LABYRINTHE } from './data/labyrinthe.js';
 import { aideCase } from './render/labyrinthe.js';
@@ -73,9 +73,9 @@ const ui = {
   construction: null, fantome: null, selection: null, pouvoir: null, visee: null,
   niveauPose: '1',  // niveau de pose (spec 024) : '1' ou 'a' / 'b' = tour de niveau 3 achetée d'un coup, avec cette spécialisation
   verrou: null,     // tour verrouillée par un appui long (tablette) : on en pose plusieurs à la suite
-  peutPoser: (c, r) => partie && peutPoser(partie, c, r, ui.niveauPose === '1' ? 1 : 3),
+  peutPoser: (c, r) => partie && peutPoser(partie, c, r, ui.niveauPose === '1' ? 1 : 3, ui.construction),
   caseLibre: (c, r) => partie && caseLibre(partie, c, r),
-  raisonPose: (c, r) => (partie ? raisonPose(partie, c, r, ui.niveauPose === '1' ? 1 : 3) : 'place'),
+  raisonPose: (c, r) => (partie ? raisonPose(partie, c, r, ui.niveauPose === '1' ? 1 : 3, ui.construction) : 'place'),
   surChemin: (c, r) => partie && (partie.labyrinthe ? partie.carte.cheminCases.some(([i, j]) => i === c && j === r) : partie.carte.etat(c, r) === CHEMIN),
   survol: null,     // case sous la souris (bulle d'aide du labyrinthe)
   aide: null,       // case touchée au doigt : sa bulle reste quelques secondes
@@ -119,6 +119,7 @@ const interfaceJeu = new Interface({
     if (t && !annulerPrevu(partie, t.c, t.r).ok) { son.jouer('erreur'); vue.texte(t.x, t.y - 30, 'Le passage serait bouché', '#ff8a7a'); }
   },
   cibler: (m) => { if (partie) { cibler(partie, ui.selection, m); son.jouer('clic'); } },
+  deplacer: () => { ui.deplacer = ui.deplacer === ui.selection ? null : ui.selection; son.jouer('clic'); },
 });
 
 // Hall of fame (spec 018) : seul src/ui/hall.js parle au réseau.
@@ -352,7 +353,7 @@ function batir(c, r, serie) {
     }
   } else {
     son.jouer('erreur');
-    if (res.raison !== 'bouche') vue.texte(c * T + T / 2, r * T, res.raison === 'or' ? 'Pas assez d’or' : res.raison === 'population' ? 'Population maximale atteinte' : 'Impossible ici', '#ff8a7a');
+    if (res.raison !== 'bouche') vue.texte(c * T + T / 2, r * T, res.raison === 'or' ? 'Pas assez d’or' : res.raison === 'population' ? 'Population maximale atteinte' : res.raison === 'chemin' ? 'À 2 cases du chemin au plus' : 'Impossible ici', '#ff8a7a');
   }
 }
 
@@ -387,6 +388,13 @@ function toucher(e) {
     lancerPouvoir(v);
     return;
   }
+  if (ui.deplacer && ui.deplacer === ui.selection) {   // Garnison : « Déplacer les soldats », puis une case du chemin
+    const res = deplacerSoldats(partie, ui.deplacer, c, r);
+    if (res.ok) { ui.deplacer = null; son.jouer('clic'); }
+    else { son.jouer('erreur'); vue.texte(c * T + T / 2, r * T, 'Sur le chemin, à 2 cases de la tour', '#ff8a7a'); }
+    return;
+  }
+  ui.deplacer = null;
   if (ui.construction) {
     // Au doigt, le premier toucher montre la portée ; on bâtit par ✔ (mobile) ou par un second toucher.
     if (doigt && (!ui.fantome || ui.fantome.c !== c || ui.fantome.r !== r)) { ui.fantome = { c, r }; return; }
@@ -422,7 +430,7 @@ function majConfirmation() {
   if (ui.construction && ui.fantome) {
     const { c, r } = ui.fantome;
     const mur = ui.construction === 'mur' && (partie.labyrinthe.murs.has(cleCase(c, r)) || partie.labyrinthe.prevus.some((p) => p.c === c && p.r === r));
-    const libre = c >= 0 && r >= 0 && c < COLS && r < ROWS && peutPoser(partie, c, r);
+    const libre = c >= 0 && r >= 0 && c < COLS && r < ROWS && peutPoser(partie, c, r, 1, ui.construction);
     return mobile.majConfirmation({ x: c * T + T / 2, y: r * T + T / 2 }, mur ? 'Retirer' : 'Bâtir', mur || (libre && partie.or >= prixDe(ui.construction)));
   }
   if (ui.pouvoir && ui.visee) return mobile.majConfirmation(ui.visee, 'Lancer', true);
@@ -442,7 +450,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === 'f' || e.key === 'F') changerVitesse();
   else if (e.key === 'v' || e.key === 'V') basculerBarres();
   else if (e.key === 'c' || e.key === 'C') { ui.classement = !ui.classement; son.jouer('clic'); }
-  else if (e.key === 'Escape') { ui.construction = null; ui.selection = null; ui.fantome = null; ui.pouvoir = null; ui.visee = null; ui.verrou = null; }
+  else if (e.key === 'Escape') { ui.deplacer = null; ui.construction = null; ui.selection = null; ui.fantome = null; ui.pouvoir = null; ui.visee = null; ui.verrou = null; }
 });
 window.addEventListener('pointerdown', () => son.reveiller(), { once: true });
 document.addEventListener('visibilitychange', () => {
