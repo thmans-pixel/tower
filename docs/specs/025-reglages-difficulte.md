@@ -28,7 +28,7 @@ vies = max(1, 10 − k) (P1 9 … P9 et P10 1), attente = max(20, 30 − k).
 Joueur automatique (30 tours) : Prairie, Facile gagne (30 vies), Normal perd vague 18, Difficile vague 8, P1 vague 6 ;
 Désert, Normal vague 10, Difficile 5. Les tests d'équilibre visent donc Facile pour « gagne » et Normal pour « tient jusqu'à la vague N ».
 
-## Avenant 1 — réglages des tours et bouton de vidage du hall (2026-12-01, à valider)
+## Avenant 1 — réglages des tours et bouton de vidage du hall (2026-12-01, validé par Thibault)
 
 Demande de Thibault : régler dans `admin.html` les chiffres de **toutes les tours** (les nouvelles de la spec 026, Poison et Phare, puis
 Garnison et Tour d'or, ont des valeurs de départ à essayer en jouant), refuser les envois au hall tant que les chiffres sont modifiés,
@@ -75,7 +75,8 @@ car elle touche aussi le classement des enfants.
 - Réglages de **toutes** les tours dans `admin.html`.
 - Envois au hall refusés tant que les chiffres sont modifiés.
 - Vidage du hall par un bouton de la page admin (manuel, jamais automatique).
+- Le vidage efface **aussi les classements des enfants** (confirmé).
 
 ### Question ouverte
-- Le vidage efface les classements des enfants aussi : confirmer que c'est voulu (le jeu n'a pas de vidage « adultes seulement »).
+- (aucune)
 
