@@ -1,0 +1,372 @@
+---
+numero: 026
+titre: Nouveaux modes, tours, ennemis et synergies
+depot: autre (tower)
+statut: validée
+date: 2026-11-30
+---
+
+# 026 — Nouveaux modes, tours, ennemis et synergies
+
+## Le besoin, en une phrase
+Thibault veut renouveler le jeu sur quatre plans : jouer à plusieurs, de nouveaux modes solo (mutateurs, budget fixe,
+boss rush, éditeur de cartes, héros), des tours plus riches (synergies, vétérance, pouvoirs, ciblage, nouvelles tours)
+et de nouveaux ennemis (Sapeur, Bouclier, Voleur).
+
+La demande est un catalogue d'une trentaine d'idées. Cette spec les **trie en neuf lots livrables séparément** (une PR
+par lot, `/realiser 026 lot N`), et met de côté ce qui demande un choix d'architecture à part (le multijoueur en temps
+réel, qui aura sa propre spec 027) ou un gros travail de graphisme (héros, nouveaux boss).
+
+## Ce que ça change pour qui
+- Léo / Arthur : de nouvelles tours et de nouveaux monstres, un défi chaque semaine à comparer entre eux et avec les autres
+  joueurs, des courses contre le « fantôme » de l'autre (un code à se passer), un éditeur pour dessiner leurs cartes.
+- Thibault (parent, admin) : une mise à jour du serveur du hall of fame (lot 6, nouveau classement « Défi ») à installer
+  **avant** le jeu, comme pour la spec 023. Rien d'autre côté serveur.
+- Les joueurs : la campagne (Prairie, Désert, Montagne) garde exactement ses vagues : les records du hall restent comparables.
+
+## Hors périmètre
+- **Multijoueur en temps réel** : coopération à deux, duel « envoie des monstres ». Décidé : **en ligne**, avec un code de
+  salon à 4 lettres, sans discussion ; l'appareil de l'hôte calcule seul la partie, l'autre envoie ses gestes. → spec 027
+  (serveur de salons, relecture `gardien-enfants`). On écarte la synchronisation des deux simulations pas à pas (« lockstep ») : `Math.hypot`, `sin`, `atan2` peuvent donner
+  des résultats un peu différents d'un navigateur à l'autre (journal du 2026-11-30), les deux parties divergeraient.
+- **Labyrinthe contre labyrinthe en direct** (les monstres de l'un traversent le labyrinthe de l'autre) : même raison.
+  Sa version en différé est dans le lot 7.
+- **Campagne avec héros** : unité déplaçable, expérience, modèle Blender et commandes nouvelles : spec à part. La tour de
+  garnison (lot 3b) pose d'abord la mécanique des soldats permanents dont le héros aura besoin.
+- **Nouveaux boss par biome** : un modèle Blender et un pouvoir par boss : spec à part. Le boss rush (lot 8) se fait avec
+  l'Ogre seul.
+- **Troisième spécialisation** pour contrer volants et spectres : toute l'interface et les fonctions supposent `a` ou `b`
+  (boutique, achat direct, fiches, ultimes). Le Phare (lot 3a) règle les spectres ; les volants restent le point faible
+  voulu du Canon.
+- **Ultimes (niveau 4) des nouvelles tours** : les nouvelles tours s'arrêtent au niveau 3, même en prestige.
+- Nouveaux ennemis dans la campagne (Prairie, Désert, Montagne) : jamais, pour ne pas fausser le hall.
+- Modèles Blender des nouvelles tours et des nouveaux ennemis : sprites en code d'abord (`sprites.js`), le pack de
+  Blender viendra plus tard comme pour la spec 003.
+- La partie « confort » de la demande : le message s'arrête après le Voleur ; elle viendra dans une autre spec.
+
+## Conception commune
+- Tout ce qui est règle va dans `src/sim/` et `src/data/`, déterministe, testé sous Node ; l'écran ne fait que lire.
+- Les chiffres donnés ici sont des **chiffres de départ** : chaque lot qui touche à l'équilibre les règle avec le joueur
+  automatique (`npm run simulate`) et note les nouveaux repères dans le CLAUDE.md.
+- Les nouvelles options d'une partie passent par `nouvellePartie(carte, difficulte, options)` :
+  `options.mutateurs` (lot 5), `options.tours` (liste des tours permises, lot 6), `options.bossRush` (lot 8).
+- Une partie avec mutateurs, tours limitées ou boss rush **n'envoie rien aux classements existants** (`scoreHall` renvoie
+  `[]`), sauf le défi de la semaine qui a son propre classement.
+- Nouveaux codes à copier-coller, sur le modèle du code de transfert (`src/sim/transfert.js`) : préfixe, version,
+  contenu en base64url, somme de contrôle. Aucun ne porte de pseudo ni de donnée personnelle.
+
+---
+
+## Lot 1 — Ciblage plus fin et synergies
+
+**Ciblage.** `CIBLAGES` passe de 4 à 8 modes ; défaut inchangé (« Premier ») :
+- `volants` « Volants d'abord » : le plus avancé des volants à portée, sinon comme « Premier ». Proposé seulement aux tours
+  qui touchent les volants.
+- `soigneurs` « Soigneurs d'abord » : le Chaman le plus avancé, sinon « Premier ».
+- `faible` « Moins de PV » : l'ennemi qui a le moins de PV restants.
+- `invisibles` « Spectres d'abord » : le spectre le plus avancé (visible ou révélé), sinon « Premier ». Proposé seulement
+  aux tours qui voient les spectres (Mage, Tempête ; toutes les tours près d'un Phare, lot 3).
+- Dans la fiche de la tour, les modes tiennent sur deux rangées de boutons ; seuls les modes utiles à la tour s'affichent.
+
+**Synergies** (calculées dans `partie.js`, affichées dans la fiche de la tour concernée) :
+- **Fracas** : un tir de Canon (toutes ses formes) fait **double dégât** à un ennemi immobilisé (`e.gel > 0` : gelé par le
+  Cristal éternel ou le Zéro absolu, ou étourdi par le Paratonnerre). Événement `fracas` (éclats de glace).
+- **Surcharge** : un éclair de Tempête qui touche un ennemi en feu (`e.brule`) le fait **exploser** : 50 % des dégâts de
+  l'éclair, magiques, sur un rayon de 40 px autour de lui ; la brûlure s'éteint (une seule explosion par brûlure).
+  Les dégâts comptent pour la Tempête. Événement `surcharge`.
+- **Flèches enchantées** : des Archers (toutes formes) à **2 cases ou moins** d'un Mage (n'importe quel niveau) ignorent
+  50 % de l'armure en plus (`perce` + 0,5, plafonné à 1). Calculé dans `statsEffectives`. Un trait discret relie les deux
+  tours quand on survole l'une d'elles.
+
+## Lot 2 — Nouveaux ennemis : Sapeur, Bouclier, Voleur
+
+| Ennemi | PV | Vitesse | Or | Vies | Armure | Pouvoir |
+|---|---|---|---|---|---|---|
+| Sapeur | 55 | 58 | 12 | 1 | 0,2 | Toutes les 6 s, met **hors service 3 s** la tour la plus proche à 80 px ou moins (elle ne tire plus, son aura s'arrête). Événement `sape`. |
+| Bouclier | 110 | 40 | 18 | 2 | 0 | Les ennemis à 70 px ou moins (lui compris) ne subissent que **50 % des dégâts magiques**. Pas de cumul entre deux Boucliers. |
+| Voleur | 40 | 85 | 10 | 1 | 0 | S'il atteint le château, il prend une vie **et vole 15 + numéro de vague pièces d'or** (jamais plus que l'or du joueur). Événement `vol`. |
+
+- Ils entrent dans la réserve des vagues générées (`RESERVE`, `src/data/vagues.js`) : Voleur dès la vague 9, Sapeur dès la
+  15, Bouclier dès la 16. Donc : mode infini, cartes aléatoires, labyrinthe, défi, boss rush.
+- **La Montagne garde ses 30 vagues actuelles** : `VAGUES_MONTAGNE` est construite avec la réserve d'avant (paramètre de
+  `genererVague`). Un test vérifie qu'elle n'a pas changé.
+- Dans le labyrinthe, un Voleur mis à terre ne vole rien ; une tour hors service y reste un obstacle.
+- Sprites en code (16 × 16, deux images de marche) ; tour hors service : étincelles et tour grisée ; bulle bleutée autour
+  du Bouclier ; sac d'or sur le dos du Voleur.
+
+## Lot 3 — Nouvelles tours : 3a Poison et Phare, puis 3b Garnison et Tour d'or
+
+Deux PR : **3a** (Poison, Phare, touches, liste des tours du hall) puis **3b** (Garnison, Tour d'or).
+Chaque tour a deux niveaux et deux spécialisations, une `description` par niveau (fiches de la spec 008) et un sprite en code.
+Pas d'ultime (`prixAmelioration` renvoie `null` au niveau 3 si la tour n'a pas d'`ultimes`).
+
+- **Poison** (130 or, magique, volants oui) : chaque tir ajoute une **dose** de poison (4 PV/s pendant 4 s par dose, 5 doses
+  au plus ; chaque nouvelle dose relance la durée). Le poison ignore l'armure : fait pour les golems.
+  Niveau 2 : 7 PV/s. Spé a « Nuage toxique » : le tir empoisonne tout dans un rayon de 45 px (3 doses au plus).
+  Spé b « Venin » : 10 doses au plus, 9 PV/s chacune.
+- **Phare** (80 or, n'attaque pas) : les spectres à sa portée sont **révélés** : toutes les tours peuvent les viser.
+  Niveau 1 portée 120, niveau 2 portée 160. Spé a « Fanal » : portée 230. Spé b « Signal » : les ennemis à sa portée subissent
+  15 % de dégâts en plus de toutes les tours. Ne gagne jamais la couronne (aucun dégât).
+- **Garnison** (120 or, physique) : se pose à 2 cases ou moins du chemin ; garde **en permanence** un groupe de soldats sur le
+  point du chemin le plus proche (même mécanique que les renforts : ils bloquent, combattent, le boss les écrase). Groupe
+  détruit : nouveau groupe 12 s plus tard. Bouton « Déplacer les soldats » dans la fiche, puis clic sur une case de chemin à
+  sa portée (80 px). Niveau 1 : 2 soldats de 80 PV, 6 dégâts/s ; niveau 2 : 2 × 130 PV, 10/s. Spé a « Chevaliers » : 3 soldats de
+  220 PV, armure 0,3. Spé b « Lanciers » : 2 soldats de 140 PV, 22/s. Dans le labyrinthe, le point est recalculé quand le
+  chemin change.
+- **Tour d'or** (150 or, n'attaque pas) : verse de l'or **à la fin de chaque vague** (au bilan de la vague) : 20 au niveau 1,
+  35 au niveau 2. Spé a « Banque » : 40 + 3 % de l'or en réserve (50 au plus). Spé b « Comptoir » : 30 + 1 or par ennemi tué à
+  120 px ou moins. Rien en mode « Budget fixe » (lot 5). L'or versé ne passe pas par la compensation de la spec 017.
+- **Touches** (dès le lot 3a) : jusqu'à 10 tours, donc les chiffres 1 à 9 puis 0 choisissent les tours (`rangDeTouche` accepte 0) ; les pouvoirs
+  gardent leurs lettres M et R ; le Mur du labyrinthe passe sur B. Les fiches et les bulles d'aide affichent les nouvelles
+  touches. La boutique passe sur deux rangées de boutons en mode étroit et mobile.
+- **Hall of fame** : `regles.json` (`tours`) et `src/data/pseudos.js` / la liste du jeu gagnent les nouvelles tours (le
+  classement « tour » doit accepter Poison et Garnison). Le serveur est mis à jour avant le jeu.
+- Le joueur automatique ne pose pas les nouvelles tours : ses repères de campagne ne bougent pas.
+
+## Lot 4 — Vétérance, arbre de talents et pouvoir actif par tour
+
+**Vétérance.** Toutes les **3 couronnes** gagnées (`tourDeLaVague`, spec 017), la tour reçoit une étoile : **+5 % de dégâts**
+par étoile (brûlure et poison compris), **5 étoiles au plus** (+25 %). Gardées à l'amélioration, perdues à la vente.
+Étoiles affichées sous la tour et dans la fiche (« ★★ · encore 1 couronne »).
+
+**Arbre de talents.** L'expérience d'une tour = ses ennemis tués (`t.abattus` ; un boss compte 10 ; dans le labyrinthe, les
+mises à terre). À **20** puis **60** d'expérience, la tour gagne un point de talent ; le joueur choisit **2 talents parmi les 3**
+de sa sorte (chacun une seule fois). Gardés à l'amélioration, perdus à la vente. Commande `choisirTalent(s, id, talent)`
+(refus : `raison: 'point'` sans point libre, `'deja'` si déjà pris). Un badge « Talent ! » sur la tour signale un point à
+dépenser ; le choix se fait dans la fiche. Les talents s'appliquent dans `statsEffectives`, après la spécialisation.
+
+| Tour | Talent 1 | Talent 2 | Talent 3 |
+|---|---|---|---|
+| Archers | Portée + 10 % | Cadence + 10 % | Pointes : `perce` + 0,2 |
+| Canon | Zone + 15 % | Dégâts + 12 % | Poudre fine : cadence + 10 % |
+| Givre | Ralenti + 0,1 | Durées (ralenti, gel) + 30 % | Portée + 10 % |
+| Mage | Dégâts + 12 % | Portée + 10 % | Concentration : cadence + 10 % |
+| Baliste | Dégâts + 12 % | Cadence + 10 % | Œil : portée + 10 % |
+| Tempête | Un saut de chaîne de plus | Dégâts + 12 % | Portée + 10 % |
+| Poison | Une dose de plus au plafond | Durée + 30 % | Portée + 10 % |
+| Garnison | Soldats + 20 % de PV | Retour en 8 s au lieu de 12 | Soldats + 15 % de dégâts |
+
+Phare et Tour d'or ne tuent pas : pas de talents. Le joueur automatique n'en choisit pas : ses repères ne bougent pas.
+
+**Pouvoir actif.** Une tour au **niveau 3 ou plus** a un pouvoir, lancé depuis sa fiche (bouton avec recharge) ou par la
+touche A quand la tour est sélectionnée. Commande `activer(s, id, x, y)` ; recharge propre à chaque tour (`t.recharge…`).
+
+| Tour | Pouvoir | Effet | Recharge |
+|---|---|---|---|
+| Archers | Rafale | tire 3 fois plus vite pendant 4 s | 40 s |
+| Canon | Salve | 3 obus sur un point choisi dans sa portée | 45 s |
+| Givre | Gel total | gèle 2 s tout ce qui est à sa portée (boss : ralenti de moitié) | 60 s |
+| Mage | Nova | ses dégâts × 2 sur tous les ennemis à sa portée | 50 s |
+| Baliste | Carreau royal | un carreau × 3 qui traverse tout jusqu'au bord de la carte, vers le point choisi | 50 s |
+| Tempête | Frappe d'éclair | un éclair × 4 sur l'ennemi qui a le plus de PV à sa portée | 45 s |
+
+Archers, Canon, Givre et Tempête sont ceux de la demande ; Mage et Baliste sont une proposition pour que toutes les tours
+d'origine en aient un. Les nouvelles tours du lot 3 n'en ont pas.
+
+## Lot 5 — Mutateurs et budget fixe
+
+Sur l'écran des cartes, un bouton « Mutateurs » ouvre une liste de cases à cocher (campagne et cartes aléatoires ; pas le
+labyrinthe ni le mode infini). Chaque mutateur donne un **bonus de score** :
+
+| Mutateur | Effet | Bonus |
+|---|---|---|
+| Ennemis rapides | vitesse des ennemis × 1,3 | +20 % |
+| Sans revente | vendre est refusé (`raison: 'mutateur'`) | +15 % |
+| Brouillard | portée des tours × 0,8 | +20 % |
+| Boss toutes les 5 vagues | un Ogre en plus à chaque 5e vague | +25 % |
+| Or ÷ 2, vies × 2 | or de départ, des monstres et des bonus × 0,5 ; vies × 2 | +10 % |
+| Budget fixe | or de départ × 6, puis **plus aucun revenu** (monstres, fins de vague, primes, appels anticipés, Tour d'or) ; la revente reste permise | +30 % |
+
+- `options.mutateurs` (liste de noms) ; les effets passent par des multiplicateurs de `s` (comme `multVitesse`, `multGain`).
+- **Score** d'une partie gagnée = vies restantes × (100 + somme des bonus) / 100, arrondi. Affiché sur l'écran de fin.
+  Record local par carte et difficulté (`progression.mutateurs`), pas de classement en ligne (décision de Thibault).
+- Une victoire avec mutateurs compte pour les étoiles et les déblocages comme une victoire normale (étoiles calculées sur
+  les vies de départ, doublées comprises).
+- Le × 6 du budget fixe est un chiffre de départ : le joueur automatique « posé » doit gagner la Prairie en Normal avec
+  ce mutateur ; la valeur retenue est notée dans le CLAUDE.md.
+
+## Lot 6 — Défi de la semaine
+
+- **Le défi se déduit de la date seule** : même défi pour tout le monde, sans serveur pour le choisir. L'interface calcule
+  la semaine (`2026-S49`, semaine ISO) et la passe à la logique ; `defiDeLaSemaine(semaine)` (`src/sim/defi.js`, pur)
+  renvoie : une carte aléatoire (graine tirée de la semaine, thème à tour de rôle), Normal, 20 vagues, **2 ou 3 tours
+  permises** et **1 ou 2 mutateurs** pris dans le lot 5 (jamais « Budget fixe » avec « Or ÷ 2 »).
+- `options.tours` : la boutique ne montre que les tours permises ; `poser` refuse les autres (`raison: 'interdite'`).
+- Entrée « Défi de la semaine » sur l'écran des cartes (ouverte comme les cartes aléatoires, dès le Désert débloqué), avec les
+  règles de la semaine et le meilleur score de l'appareil. Essais illimités, le meilleur compte.
+- **Score** = vagues repoussées × 100 + vies restantes (une victoire vaut donc au moins 2 001).
+- **Hall of fame** : classement `defi`, une liste par semaine (`carte` = « 2026-S49 »), enfants à part comme partout.
+  Le serveur n'accepte que la semaine en cours et la précédente (date du serveur), borne la valeur à 20 × 100 + 30, et
+  `tower-hall` efface les semaines de plus de 8 semaines. L'écran du hall gagne un onglet « Défi » (semaine en cours, et la
+  précédente). Ne compte ni pour les étoiles ni pour les autres classements.
+
+## Lot 7 — Course en différé (fantôme) et labyrinthe en différé
+
+- Pendant chaque partie, la logique note le **fil de la partie** : pour chaque vague, le temps de jeu à son lancement et les
+  vies à ce moment, puis la fin (victoire ou défaite, temps, vies). Ce fil est court (quelques dizaines de nombres).
+- Sur l'écran de fin d'une partie sur **carte aléatoire, défi ou labyrinthe** : bouton « Défier un ami » → un **code de course**
+  `TDC1-…` (carte : numéro, thème, nombre de vagues ; difficulté ; mutateurs et tours permises ; le fil). Pas de pseudo dedans.
+- L'ami colle le code (bouton « Course » sur l'écran des cartes) : la même partie démarre, avec un bandeau **« Fantôme :
+  vague 7 · 14 vies »** qui suit le fil selon le temps de jeu (`s.temps`). L'accélération × 2 accélère aussi le fantôme
+  (il suit le temps de jeu, pas l'horloge).
+- Fin : « Tu bats le fantôme ! » ou « Le fantôme gagne ». Ordre : victoire avant défaite, puis plus de vies, puis vague la plus
+  loin, puis le moins de temps.
+- **Labyrinthe en différé** : même code, même graine ; la course s'arrête à la fin de la **vague 15** et le gagnant est celui
+  dont le labyrinthe a **mis à terre le plus de monstres** (le fil du labyrinthe note les mises à terre par vague).
+- Choix écarté : enregistrer les commandes du joueur et rejouer sa partie chez l'ami. Les calculs (`Math.hypot`, `sin`) peuvent
+  différer légèrement entre navigateurs et le rejeu divergerait ; le fil suffit pour un fantôme.
+
+## Lot 8 — Boss rush
+
+- Mode « Boss rush » sur l'écran des cartes (ouvert une fois la Montagne gagnée, comme le mode infini), sur la Prairie, le
+  Désert ou la Montagne : **10 manches**, chacune un Ogre et une escorte tirée des vagues générées ; un Ogre de plus aux
+  manches 5 (2 Ogres) et 10 (3 Ogres) ; PV de l'Ogre × (1 + 0,25 × manche) ; 25 s entre deux manches ; or de départ × 2.
+- Score = manches repoussées, puis vies restantes. Record local par carte et difficulté ; pas de classement en ligne.
+- La musique du boss joue pendant toute la manche (règle actuelle : tant qu'un boss est en jeu).
+
+## Lot 9 — Éditeur de cartes
+
+- Écran « Créer une carte » (ouvert avec les cartes aléatoires) : la grille 24 × 16, le château à droite comme sur les cartes
+  aléatoires (porte en (20, 7)). On **trace le chemin case par case** depuis le bord gauche jusqu'à la porte (clic ou glisser ;
+  « Effacer la dernière case » ; « Tout effacer »), puis une seconde entrée facultative qui rejoint le premier chemin.
+- Le tracé est refusé s'il n'est pas d'un seul tenant, s'il revient sur lui-même ou si deux portions non consécutives se
+  touchent (même règle que le générateur : deux cases libres pour bâtir entre deux couloirs), ou si sa longueur sort de
+  30 à 90 cases. Le message dit pourquoi.
+- On choisit le thème et 20, 25 ou 30 vagues (générées comme les cartes aléatoires, PV selon la longueur du chemin).
+- **Code de carte** `TDM1-…` (le chemin en suite de directions, thème, vagues, graine des vagues) : « Copier » / « Lire un code ».
+  Les 5 dernières cartes créées restent sur l'appareil. Une carte créée se joue comme une carte aléatoire : jamais classée.
+- La description produite passe par `nouvellePartie` comme celles de `genererCarte` ; une fonction pure `carteDessinee(trace)`
+  la construit et la valide (testée sous Node).
+
+---
+
+## Critères d'acceptation
+Chacun se vérifie par un test automatique (`npm test`) ou une manipulation précise.
+
+**Lot 1**
+1. [ ] Une tour en « Moins de PV » vise, parmi deux ennemis à portée, celui qui a le moins de PV ; en « Volants d'abord », une
+   chauve-souris avant un gobelin plus avancé ; en « Soigneurs d'abord », le Chaman. — *Test.*
+2. [ ] Le mode « Volants d'abord » n'est pas proposé au Canon, « Spectres d'abord » seulement aux tours qui voient les spectres.
+   — *Manipulation : fiches du Canon et du Mage.*
+3. [ ] Un obus de Canon fait deux fois ses dégâts à un ennemi gelé, une fois à un ennemi libre. — *Test avec `combattre`.*
+4. [ ] Un éclair de Tempête sur un ennemi qui brûle blesse un voisin à 30 px et éteint la brûlure ; un second éclair ne
+   refait pas d'explosion. — *Test.*
+5. [ ] Des Archers à 2 cases d'un Mage font plus de dégâts à un Orc blindé que les mêmes Archers seuls ; à 3 cases, aucun
+   changement. — *Test.*
+
+**Lot 2**
+6. [ ] Un Sapeur à 60 px d'une tour la met hors service 3 s : elle ne tire pas pendant ce temps, puis reprend. — *Test.*
+7. [ ] Un ennemi à côté d'un Bouclier perd moitié moins de PV sous un tir de Mage, autant sous un tir d'Archers. — *Test.*
+8. [ ] Un Voleur qui atteint le château retire une vie et 15 + n pièces d'or (jamais sous zéro). — *Test.*
+9. [ ] Les 30 vagues de la Montagne sont identiques à celles d'avant le lot ; Voleur, Sapeur et Bouclier apparaissent dans les
+   vagues générées à partir des vagues 9, 15 et 16. — *Test.*
+
+**Lot 3**
+10. [ ] Le poison se cumule jusqu'à 5 doses et blesse un golem sans tenir compte de son armure. — *Test.*
+11. [ ] Un spectre invisible à portée d'un Phare est visé par des Archers ; hors de sa portée, non. — *Test.*
+12. [ ] Une Garnison garde des soldats sur le chemin ; détruits, ils reviennent 12 s plus tard ; le boss les écrase. — *Test.*
+13. [ ] Une Tour d'or de niveau 1 verse 20 or au bilan de chaque vague, rien en Budget fixe. — *Test.*
+14. [ ] Les touches 7, 8, 9, 0 choisissent les quatre nouvelles tours ; M et R les pouvoirs ; B le mur du labyrinthe.
+    — *Manipulation au clavier AZERTY.*
+15. [ ] Le serveur du hall accepte un envoi « tour » avec la Garnison ; le test des listes communes jeu / serveur passe.
+    — *`python3 -m unittest discover -s tools/hall` et `npm test`.*
+16. [ ] En prestige, une nouvelle tour au niveau 3 ne propose pas d'amélioration. — *Test.*
+17. [ ] Repères du joueur automatique (Prairie, Désert, Montagne, labyrinthe) inchangés à ± 1 vie. — *`npm run simulate`.*
+
+**Lot 4**
+18. [ ] Après 3 couronnes, une tour a une étoile et fait 5 % de dégâts en plus ; jamais plus de 5 étoiles. — *Test.*
+19. [ ] `activer` refuse une tour de niveau 1 ou 2, et une tour en recharge ; la Rafale triple la cadence pendant 4 s. — *Test.*
+20. [ ] Chaque pouvoir de tour se lance depuis la fiche, montre sa recharge et produit un effet visible. — *Manipulation.*
+20a. [ ] Une tour gagne un point de talent à 20 d'expérience et un second à 60 ; `choisirTalent` refuse sans point libre et
+    un talent déjà pris ; des Archers avec « Portée + 10 % » visent un ennemi à 1,08 × leur portée d'origine. — *Test.*
+20b. [ ] Le badge « Talent ! » apparaît quand un point attend ; le choix dans la fiche l'enlève ; la vente perd les talents.
+    — *Manipulation.*
+
+**Lot 5**
+21. [ ] Chaque mutateur produit son effet (vitesse × 1,3 ; vente refusée ; portée × 0,8 ; Ogre aux vagues 5, 10, 15… ; or et
+    vies ; aucun revenu en Budget fixe). — *Un test par mutateur.*
+22. [ ] Une victoire avec 8 vies, Brouillard et Sans revente donne le score 8 × 1,35 = 11 ; le record local est gardé.
+    — *Test sur la logique de score et la progression.*
+23. [ ] Une partie avec mutateurs ne produit aucun envoi au hall. — *Test de `scoreHall`.*
+24. [ ] Le joueur automatique « posé » gagne la Prairie en Normal en Budget fixe. — *`simulate`, valeur notée.*
+
+**Lot 6**
+25. [ ] `defiDeLaSemaine('2026-S49')` donne toujours le même défi ; deux semaines voisines donnent des défis différents.
+    — *Test.*
+26. [ ] Dans un défi, une tour non permise est absente de la boutique et `poser` la refuse. — *Test + manipulation.*
+27. [ ] Le serveur accepte un score de défi de la semaine en cours, refuse celui d'il y a 3 semaines et une valeur au-dessus
+    de la borne ; les semaines de plus de 8 semaines sont effacées. — *Tests du serveur.*
+28. [ ] L'onglet « Défi » du hall montre la semaine en cours, enfants à part. — *Manipulation sur `tools/serveur.py` + hall local.*
+
+**Lot 7**
+29. [ ] Le code de course d'une partie se relit en la même carte, difficulté, mutateurs et fil ; un code abîmé est refusé
+    avec un message. — *Test.*
+30. [ ] Le bandeau du fantôme affiche la vague et les vies du fil au même temps de jeu, aussi en vitesse × 2. — *Test sur la
+    fonction qui lit le fil + manipulation.*
+31. [ ] En labyrinthe en différé, la partie s'arrête après la vague 15 et désigne celui qui a mis à terre le plus de monstres.
+    — *Test.*
+
+**Lot 8**
+32. [ ] Le boss rush enchaîne 10 manches avec 1, puis 2 (manche 5), puis 3 Ogres (manche 10), aux PV croissants ; le record
+    local est gardé. — *Test.*
+
+**Lot 9**
+33. [ ] `carteDessinee` refuse un tracé coupé, qui se touche ou trop court, avec la raison ; accepte un tracé valide, et la
+    carte se joue avec `nouvellePartie`. — *Test.*
+34. [ ] Le code de carte redonne exactement la même carte ; on peut tracer, copier le code, le relire sur un autre appareil et
+    jouer. — *Test + manipulation.*
+
+**Tous les lots**
+35. [ ] `npm test` passe ; aucun fichier de `src/sim/` n'importe l'affichage ni n'utilise `Math.random`. — *`npm test`, grep.*
+
+## Fichiers touchés (prévision)
+- `src/data/tours.js` — ciblages, nouvelles tours, pouvoirs de tour, `prixAmelioration` sans ultime.
+- `src/data/ennemis.js`, `src/data/vagues.js` — nouveaux ennemis, réserve, Montagne figée.
+- `src/data/mutateurs.js` (nouveau), `src/data/defis.js` (nouveau) — mutateurs, règles des défis.
+- `src/sim/partie.js` — synergies, ciblage, sape, bouclier, vol, poison, phare, garnison, tour d'or, vétérance, `activer`,
+  mutateurs, tours permises, boss rush, fil de la partie.
+- `src/sim/defi.js`, `src/sim/course.js`, `src/sim/editeur.js` (nouveaux) — défi, codes de course et de carte, `carteDessinee`.
+- `src/sim/hall.js`, `src/sim/progression.js` — classement défi, records locaux (mutateurs, boss rush, cartes créées).
+- `src/ui/interface.js`, `src/ui/fiches.js`, `src/ui/clavier.js`, `src/ui/hall.js`, `src/main.js`, `index.html`, `style.css` —
+  boutique sur deux rangées, fiches, mutateurs, défi, course, éditeur, onglet du hall.
+- `src/render/sprites.js`, `src/render/vue.js`, `src/render/tours-effets.js` — sprites et effets nouveaux.
+- `tools/hall/regles.json`, `tools/hall/hall.py`, tests du serveur — tours et classement `defi`.
+- `tests/*.test.js`, `tests/simulate.js` — un fichier de tests par lot ; budget fixe pour le joueur automatique.
+- `CLAUDE.md` — repères et nouveaux points d'entrée.
+
+## Risques
+- **Enfants / vie privée** : le lot 6 ajoute un classement en ligne. Mêmes règles que la spec 018 (pseudo, enfants à part,
+  rien d'autre). Les codes de course et de carte ne portent aucun pseudo : ils passent de main en main, hors du serveur.
+  Un nom de carte libre n'existe pas (on n'écrit rien dans l'éditeur), donc pas de texte à modérer. → relecture
+  `gardien-enfants` du lot 6. La spec 027 (multijoueur en ligne) demandera une relecture complète.
+- **Données** : nouveaux champs de progression (`mutateurs`, `bossRush`, `defi`, `cartesCreees`) lus par `relire` avec des
+  valeurs par défaut ; non portés par le code de transfert (records locaux). Aucune migration.
+- **Serveur avant le jeu** : lots 3 (liste des tours) et 6 (classement `defi`) : `mettre-a-jour.sh` d'abord, sinon les envois
+  sont refusés.
+- **Équilibre** : synergies, vétérance et pouvoirs rendent les tours plus fortes ; les plafonds de dégâts par vague du hall
+  (`regles.json`) sont à revérifier au lot 4 (Nova, Carreau royal). Le mode infini et le labyrinthe changent avec les nouveaux
+  ennemis : on garde leurs records (jeu en famille), noté dans le CLAUDE.md.
+- **Node 16 sur thnas** : `structuredClone` absent, 6 tests de progression échouent déjà ici : les nouveaux tests de progression
+  ne doivent pas en dépendre davantage, ou se vérifient sur le PC.
+
+## Étapes
+1. Lot 1 — ciblage et synergies (une PR).
+2. Lot 2 — Sapeur, Bouclier, Voleur.
+3. Lot 3a — Poison et Phare, touches, liste des tours du hall ; serveur du hall mis à jour.
+4. Lot 3b — Garnison et Tour d'or ; serveur du hall mis à jour.
+5. Lot 4 — vétérance, arbre de talents et pouvoirs de tour.
+6. Lot 5 — mutateurs et budget fixe.
+7. Lot 6 — défi de la semaine ; serveur du hall mis à jour ; relecture `gardien-enfants`.
+8. Lot 7 — course en différé et labyrinthe en différé.
+9. Lot 8 — boss rush.
+10. Lot 9 — éditeur de cartes.
+Puis spec 027 : multijoueur en ligne (coop, duel), code de salon.
+
+## Décisions de Thibault (2026-11-30)
+- Multijoueur en temps réel : **en ligne**, code de salon, sans discussion (spec 027).
+- Nouvelles tours : **Phare et Poison d'abord** (lot 3a), Garnison et Tour d'or ensuite (lot 3b).
+- Mutateurs : **record sur l'appareil seulement**.
+- **Arbre de talents gardé** (lot 4) ; 3e spécialisation écartée.
+
+## Questions ouvertes
+- (aucune)
