@@ -64,7 +64,9 @@
     "givre",
     "mage",
     "baliste",
-    "tempete"
+    "tempete",
+    "poison",
+    "phare"
   ],
   "modes": [
     "campagne",

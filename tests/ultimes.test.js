@@ -25,8 +25,9 @@ function ultime(s, sorte, variante, x = 300, y = 300) {
 const tirs = (s, n) => { for (let i = 0; i < n; i++) combattre(s); };
 
 test('prix des ultimes entre 3 000 et 8 000, et chacun a ses deux voies', () => {
-  assert.deepEqual(ORDRE_TOURS.map((k) => TOURS[k].prixUltime), [3000, 4000, 3500, 5000, 6500, 8000]);
-  for (const k of ORDRE_TOURS) for (const v of ['a', 'b']) {
+  const anciennes = ORDRE_TOURS.slice(0, 6);   // les tours de la spec 026 s'arrêtent au niveau 3
+  assert.deepEqual(anciennes.map((k) => TOURS[k].prixUltime), [3000, 4000, 3500, 5000, 6500, 8000]);
+  for (const k of anciennes) for (const v of ['a', 'b']) {
     const u = TOURS[k].ultimes[v];
     assert.ok(u.nom && u.description && u.degats > TOURS[k].specialisations[v].degats * 0.8, k + v);
   }

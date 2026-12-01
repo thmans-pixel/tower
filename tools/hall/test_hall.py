@@ -195,6 +195,13 @@ class Bornes(Base):
         self.hall.envoyer({**t, 'valeur': 20000 * 20 * 5})   # plafond ×5 en prestige (ultimes)
         self.refus({**t, 'difficulte': 'difficile'}, 'valeur')   # pas pour les trois d'origine
 
+    def test_nouvelles_tours(self):
+        # spec 026, lot 3a : Poison au classement des tours ; le Phare n'attaque pas mais la liste commune l'accepte
+        t = {'pseudo': 'Alice', 'enfant': False, 'classement': 'tour', 'carte': 'prairie', 'difficulte': 'normal',
+             'mode': 'campagne', 'tour': 'poison', 'vagues': 20, 'valeur': 1500}
+        self.hall.envoyer(t)
+        self.refus({**t, 'tour': 'garde'}, 'tour')
+
     def test_champs_inconnus_ou_manquants(self):
         self.refus({**camp(), 'ip': '1.2.3.4'}, 'forme')
         self.refus({**camp(), 'tour': 'mage'}, 'forme')

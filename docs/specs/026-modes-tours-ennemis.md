@@ -262,16 +262,16 @@ Chacun se vérifie par un test automatique (`npm test`) ou une manipulation pré
    vagues générées à partir des vagues 9, 15 et 16. — *Test.*
 
 **Lot 3**
-10. [ ] Le poison se cumule jusqu'à 5 doses et blesse un golem sans tenir compte de son armure. — *Test.*
-11. [ ] Un spectre invisible à portée d'un Phare est visé par des Archers ; hors de sa portée, non. — *Test.*
+10. [x] Le poison se cumule jusqu'à 5 doses et blesse un golem sans tenir compte de son armure. — *Test.*
+11. [x] Un spectre invisible à portée d'un Phare est visé par des Archers ; hors de sa portée, non. — *Test.*
 12. [ ] Une Garnison garde des soldats sur le chemin ; détruits, ils reviennent 12 s plus tard ; le boss les écrase. — *Test.*
 13. [ ] Une Tour d'or de niveau 1 verse 20 or au bilan de chaque vague, rien en Budget fixe. — *Test.*
-14. [ ] Les touches 7, 8, 9, 0 choisissent les quatre nouvelles tours ; M et R les pouvoirs ; B le mur du labyrinthe.
+14. [~] Les touches 7, 8, 9, 0 choisissent les quatre nouvelles tours ; M et R les pouvoirs ; B le mur du labyrinthe.
     — *Manipulation au clavier AZERTY.*
-15. [ ] Le serveur du hall accepte un envoi « tour » avec la Garnison ; le test des listes communes jeu / serveur passe.
+15. [~] Le serveur du hall accepte un envoi « tour » avec la Garnison ; le test des listes communes jeu / serveur passe.
     — *`python3 -m unittest discover -s tools/hall` et `npm test`.*
-16. [ ] En prestige, une nouvelle tour au niveau 3 ne propose pas d'amélioration. — *Test.*
-17. [ ] Repères du joueur automatique (Prairie, Désert, Montagne, labyrinthe) inchangés à ± 1 vie. — *`npm run simulate`.*
+16. [x] En prestige, une nouvelle tour au niveau 3 ne propose pas d'amélioration. — *Test.*
+17. [x] Repères du joueur automatique (Prairie, Désert, Montagne, labyrinthe) inchangés à ± 1 vie. — *`npm run simulate`.*
 
 **Lot 4**
 18. [ ] Après 3 couronnes, une tour a une étoile et fait 5 % de dégâts en plus ; jamais plus de 5 étoiles. — *Test.*
@@ -398,3 +398,20 @@ Puis spec 027 : multijoueur en ligne (coop, duel), code de salon.
 - **À vérifier à la main** : aspect des trois sprites, de la bulle du Bouclier et de la tour hors service ; texte « −N or volés ».
 - Équilibre : Prairie posé/pressé inchangés (vagues 18 et 20) ; labyrinthe gagné (vague 25) ; cartes aléatoires de 20 vagues, 7
   victoires sur 8 (comme avant), le joueur automatique ne se préoccupe pas des pouvoirs des nouveaux monstres.
+
+### Lot 3a — Poison et Phare (2026-12-01)
+- **Fait** : `TOURS.poison` (130 or, doses cumulables, Nuage toxique, Venin) et `TOURS.phare` (80 or, Fanal, Signal), 8 tours dans
+  `ORDRE_TOURS`. Poison : projectile qui ajoute une dose (`empoisonner`), dégâts magiques continus (`intoxiquer`), compté pour la
+  couronne. Phare : ne tire pas, révèle les spectres (`reveleParPhare`, aussi dans l'affichage : le spectre devient visible et sa barre
+  s'affiche), Signal + 15 % dans `blesser`. Pas d'ultime : `prixAmelioration` renvoie `null` au niveau 3 même en prestige.
+  Touches : 1 à 9 puis 0 (`rangDeTouche` : Digit0 = rang 10), pouvoirs sur M et R seulement, Mur du labyrinthe sur B ; boutique sur
+  deux rangées en mode étroit (4 par rangée) ; fiches adaptées (pas de « Dégâts » ni « Tirs par s » pour le Phare). Sprites en code,
+  lanterne animée du Phare, bulles vertes sur les empoisonnés, son du Poison. `regles.json` : `poison` et `phare` ajoutés.
+  Tests : `tests/poison-phare.test.js` ; `tools/hall/test_hall.py` (`test_nouvelles_tours`).
+- **Écarts** : critères 14 et 15 à moitié (`[~]`) : les touches 9 et 0 et la Garnison viennent au lot 3b ; le test de liste commune
+  jeu / serveur est déjà en place. « Spectres d'abord » est proposé à toutes les tours dès qu'un Phare est posé (pas seulement près de lui).
+- **Serveur à mettre à jour avant le jeu** : `regles.json` change (`sudo bash /var/lib/tower/source/tools/hall/mettre-a-jour.sh`).
+- **À vérifier à la main** : critère 14 au clavier AZERTY ; aspect des deux sprites, du faisceau du Phare et des bulles de poison ;
+  boutique sur deux rangées (largeur ≤ 860 px et mobile) ; équilibre réel du Poison (chiffres de départ, le joueur automatique ne le pose pas).
+- Repères du joueur automatique inchangés (Prairie posé perd vague 18, pressé 20). `npm test` : les 6 mêmes fichiers en échec
+  (`structuredClone` absent de Node 16 sur thnas), les autres passent.
