@@ -68,8 +68,8 @@ effets et animations : `docs/specs/012-effets-et-animations.md` (lots A, B et C 
   `THEMES`, `LONGUEURS`) ; `nouvellePartie` accepte la description produite. Compteur `progression.aleatoires`
   (`enregistrerAleatoire`, ouvert par `aleatoireOuvert` dès le Désert débloqué). Joueur automatique :
   `jouer({ carte: genererCarte(g, 'prairie', 20) })` gagne avec 11 vies environ en moyenne.
-- Clavier : `src/ui/clavier.js` (`rangDeTouche` lit `e.code` Digit/Numpad 1-8, donc AZERTY sans Maj ;
-  `etiquetteRang`). Pose en série dans `main.js` : Maj + clic ou `ui.verrou` (appui long sur le bouton).
+- Clavier : `src/ui/clavier.js` (`rangDeTouche` lit `e.code` Digit/Numpad 0-9, le 0 est le rang 10, donc AZERTY sans Maj ;
+  `etiquetteRang` ; pouvoirs sur M et R, Mur du labyrinthe sur B, spec 026). Pose en série dans `main.js` : Maj + clic ou `ui.verrou` (appui long sur le bouton).
 - Fiches (spec 008) : `src/ui/fiches.js` construit le HTML (fiche de boutique, pouvoirs, encadré « Au niveau 2 »,
   spécialisations comparées) à partir des `description` de `src/data/` ; `Interface.majFiche` affiche `#fiche`.
 - Polices (spec 009) : `--police` commence par « Chiffres » (chiffres 0-9 pris dans une police de l'appareil, car le
@@ -132,6 +132,7 @@ effets et animations : `docs/specs/012-effets-et-animations.md` (lots A, B et C 
 - Ultimes (spec 023) : niveau 4 = `TOURS[sorte].ultimes[variante]` (`prixUltime`), lu par `statsTour` ; `prixAmelioration(t, s)` ne le propose qu'en prestige (`estPrestige(s.difficulte)`). Effets nouveaux dans `partie.js` : `critique`, `fragilise` (`e.fragile`), `gelBoss`/`gelZone`, `second` (`s.retards`), `brulure.propage`/`explose`, `rebond.nombre`, `execute`, `etourdirBoss`.
 - Spec 026 lot 1 : `CIBLAGES` = 8 modes (`choisirCible`, bonus +10 sur l'avancement pour volants/soigneurs/invisibles) ; synergies dans `partie.js` : Fracas (`impact`, canon ×2 si `e.gel > 0`), Surcharge (`eclair`, tempête sur `e.brule`), Flèches enchantées (`statsEffectives`, `magePres`, 2 cases) ; événements `fracas`, `surcharge`.
 - Spec 026 lot 2 : `sapeur` (`sape` : `t.hs` = secondes hors service, `tirer` saute la tour), `bouclier` (`blesser` : magie × 0,5 à 70 px), `voleur` (`deplacer` : `vole`) ; `RESERVE` de vagues.js contient les trois, `RESERVE_ANCIENNE` + `genererVague(..., reserve)` figent la Montagne (test `tests/donnees/vagues-montagne.json`).
+- Spec 026 lot 3a : `poison` (`niveaux[].poison { dps, duree, doses }`, `degats: 0` ; `empoisonner` / `intoxiquer` dans `partie.js`, `e.poison = { n, t, dps, tour }`, dégâts magiques continus) et `phare` (`phare: true`, `signal`, jamais de tir : `tirer` le saute ; `reveleParPhare(s, e)` lu par `choisirCible` et par l'écran, `signal(s, e)` dans `blesser`). Les tours de la spec 026 n'ont pas d'`ultimes` : `prixAmelioration` renvoie `null` au niveau 3 même en prestige. `ORDRE_TOURS` = 8 tours, `regles.json` (`tours`) doit rester identique (test).
 - Ambiance (`src/render/ambiance.js`, `Vue.ambiance`) par thème de carte ; `vue.reduits` = option « Effets »
   (`progression.effetsReduits`).
 - Mode mobile (`src/ui/mobile.js`, spec 015) : classes `mobile` / `paysage` / `portrait` sur `<body>` (`?mobile=1` pour

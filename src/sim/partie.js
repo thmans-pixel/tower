@@ -284,7 +284,7 @@ export function annulerPrevu(s, c, r) {
 /** Prix du niveau suivant ; le niveau ultime (spec 023) n'existe qu'en prestige, donc faut-il passer la partie `s`. */
 export function prixAmelioration(t, s = null) {
   const d = TOURS[t.sorte];
-  if (t.niveau === d.ameliorations.length) return s && estPrestige(s.difficulte) ? d.prixUltime : null;
+  if (t.niveau === d.ameliorations.length) return s && d.prixUltime && estPrestige(s.difficulte) ? d.prixUltime : null;
   return t.niveau < d.ameliorations.length ? d.ameliorations[t.niveau] : null;
 }
 
@@ -404,6 +404,7 @@ export function avancer(s, dt = DT) {
 /** Brûlures, tirs et projectiles, sans déplacement des ennemis (utilisé seul par les tests des tours). */
 export function combattre(s, dt = DT) {
   bruler(s, dt);
+  intoxiquer(s, dt);
   tirer(s, dt);
   voler(s, dt);
   if (s.retards && s.retards.length) {   // seconds obus du Pilonnage
@@ -662,9 +663,30 @@ export function statsEffectives(s, t) {
   if (z.degats) {
     r.degats = n.degats * z.degats;
     if (n.brulure) r.brulure = { ...n.brulure, dps: n.brulure.dps * z.degats };
+    if (n.poison) r.poison = { ...n.poison, dps: n.poison.dps * z.degats };
   }
   if (z.cadence) r.cadence = n.cadence / z.cadence;
   return r;
+}
+
+/** Phare (spec 026) : un spectre à la portée d'un Phare en état de marche est révélé à toutes les tours. */
+export function reveleParPhare(s, e) {
+  for (const p of s.tours) {
+    if (p.sorte !== 'phare' || p.hs > 0) continue;
+    if (Math.hypot(p.x - e.x, p.y - e.y) <= statsTour(p).portee) return true;
+  }
+  return false;
+}
+
+/** Part de dégâts en plus que subit un ennemi à la portée d'un Phare « Signal ». */
+function signal(s, e) {
+  let part = 0;
+  for (const p of s.tours) {
+    if (p.sorte !== 'phare' || p.niveau !== 2 || p.variante !== 'b' || p.hs > 0) continue;
+    const n = statsTour(p);
+    if (Math.hypot(p.x - e.x, p.y - e.y) <= n.portee) part = Math.max(part, n.signal);
+  }
+  return part;
 }
 
 export function choisirCible(s, t) {
@@ -672,7 +694,7 @@ export function choisirCible(s, t) {
   let best = null, score = -Infinity;
   for (const e of s.ennemis) {
     if (e.vol && !n.volants) continue;
-    if (e.invisible && !VOIENT_INVISIBLE.includes(t.sorte)) continue;
+    if (e.invisible && !VOIENT_INVISIBLE.includes(t.sorte) && !reveleParPhare(s, e)) continue;
     const dist = Math.hypot(e.x - t.x, e.y - t.y);
     if (dist > n.portee || dist < (n.porteeMin || 0)) continue;
     let v;
@@ -691,11 +713,12 @@ export function choisirCible(s, t) {
   return best;
 }
 
-const VITESSE_PROJ = { archers: 520, canon: 300, givre: 420, mage: 360, baliste: 650 };
+const VITESSE_PROJ = { archers: 520, canon: 300, givre: 420, mage: 360, baliste: 650, poison: 320 };
 
 function tirer(s, dt) {
   for (const t of s.tours) {
     if (t.hs > 0) { t.hs -= dt; continue; }   // hors service (Sapeur)
+    if (t.sorte === 'phare') continue;   // le Phare n'attaque pas
     t.recharge -= dt;
     if (t.tir > 0) t.tir -= dt;
     if (t.recharge > 0) continue;
@@ -719,7 +742,7 @@ function tirer(s, dt) {
         vitesse: n.brulure && n.zone ? 400 : VITESSE_PROJ[t.sorte], degats, degat: n.degat,
         zone: n.zone || 0, ralenti: n.ralenti || 0, duree: n.duree || 0, gel: n.gel || 0, brulure: n.brulure || null,
         perce: n.perce || 0, rebond: n.rebond || null, transperce: n.transperce || 0, volants: n.volants, tour: t.id,
-        gelBoss: n.gelBoss || 0, gelZone: n.gelZone || 0, second: n.second || 0, execute: n.execute || 0,
+        gelBoss: n.gelBoss || 0, gelZone: n.gelZone || 0, second: n.second || 0, execute: n.execute || 0, poison: n.poison || null,
         parcours: 0, total: Math.hypot(cible.x - x, cible.y - y) || 1,
       });
     }
@@ -808,6 +831,24 @@ function bruler(s, dt) {
   }
 }
 
+/** Poison (spec 026) : une dose de plus (`doses` au plus), la durée repart de zéro pour toutes les doses. */
+function empoisonner(e, po, tour) {
+  const p = e.poison;
+  if (p) { p.n = Math.max(p.n, Math.min(po.doses, p.n + 1)); p.t = Math.max(p.t, po.duree); p.dps = Math.max(p.dps, po.dps); p.tour = tour; }
+  else e.poison = { n: 1, t: po.duree, dps: po.dps, tour };
+}
+
+/** Le poison blesse chaque seconde (n doses × dps), sans tenir compte de l'armure (dégâts magiques). */
+function intoxiquer(s, dt) {
+  for (const e of [...s.ennemis]) {
+    const p = e.poison;
+    if (!p) continue;
+    p.t -= dt;
+    blesser(s, e, p.n * p.dps * dt, 'magique', s.tours.find((t) => t.id === p.tour), 0, true);
+    if (p.t <= 0 && e.poison === p) e.poison = null;
+  }
+}
+
 function voler(s, dt) {
   const parId = new Map(s.ennemis.map((e) => [e.id, e]));
   for (let i = s.projectiles.length - 1; i >= 0; i--) {
@@ -832,6 +873,7 @@ function impact(s, p, cible, parId) {
   const effets = (e) => {
     if (p.ralenti) ralentir(e, p.ralenti, p.duree);
     if (p.gel) geler(e, p.gel, p.gelBoss || 0.5);
+    if (p.poison) empoisonner(e, p.poison, p.tour);
     if (p.brulure) e.brule = { dps: p.brulure.dps, t: p.brulure.duree, tour: p.tour, propage: p.brulure.propage || 0, explose: p.brulure.explose || null };
   };
   // Fracas : un obus de Canon fait double dégât à un ennemi immobilisé (gel, étourdissement).
@@ -846,7 +888,7 @@ function impact(s, p, cible, parId) {
       if ((e.vol && !p.volants) || Math.hypot(e.x - p.tx, e.y - p.ty) > p.zone) continue;
       const f = fracas(e);
       effets(e);
-      blesser(s, e, p.degats * f, p.degat, tour, p.perce);
+      if (p.degats) blesser(s, e, p.degats * f, p.degat, tour, p.perce);
     }
     if (p.second && !p.deuxieme) (s.retards ??= []).push({ t: p.second, p: { ...p, deuxieme: true } });   // Pilonnage
     return;
@@ -858,7 +900,7 @@ function impact(s, p, cible, parId) {
   const { x: cx, y: cy } = cible;
   if (p.gelZone) for (const e of s.ennemis) if (e !== cible && !(e.vol && !p.volants) && Math.hypot(e.x - cx, e.y - cy) <= p.gelZone) geler(e, p.gel, p.gelBoss || 0.5);
   if (p.execute && !ENNEMIS[cible.sorte].boss && cible.pv <= p.execute * cible.pvMax) blesser(s, cible, cible.pv * 10, 'magique', tour);   // Lance de titan
-  else blesser(s, cible, p.degats * f1, p.degat, tour, p.perce);
+  else if (p.degats) blesser(s, cible, p.degats * f1, p.degat, tour, p.perce);
   if (p.rebond) {
     // Chaque rebond part du dernier ennemi touché ; Foudre sacrée en enchaîne plusieurs (`nombre`).
     const touches = [cible];
@@ -896,7 +938,7 @@ function impact(s, p, cible, parId) {
 export function blesser(s, e, degats, type, tour, perce = 0, continu = false) {
   if (e.pv <= 0) return;
   const armure = type === 'physique' ? ENNEMIS[e.sorte].armure * (1 - perce) : 0;
-  let reel = degats * (1 - armure) * (e.fragile ? 1 + e.fragile.part : 1);
+  let reel = degats * (1 - armure) * (e.fragile ? 1 + e.fragile.part : 1) * (1 + signal(s, e));
   if (type === 'magique') {   // Bouclier : la magie perd la moitié de sa force près de lui (sans cumul)
     for (const b of s.ennemis) {
       const bc = ENNEMIS[b.sorte].bouclier;
@@ -937,6 +979,7 @@ function metAterre(s, e, tour) {
   e.aTerre = (e.aTerre || 0) + 1;
   e.pv = e.pvMax;
   e.brule = null;
+  e.poison = null;
   const gain = orCompense(s, Math.ceil(d.or * LABYRINTHE.partOr));
   s.or += gain; s.orGagne += gain; s.orVague[e.vague] = (s.orVague[e.vague] || 0) + gain;
   s.abattus++;

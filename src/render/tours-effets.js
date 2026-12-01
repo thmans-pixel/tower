@@ -30,7 +30,7 @@ export function poseTour(anim, t, tPrec) {
 /** Bout de l'arme d'une tour, d'où partent la lueur, la fumée et le jet de flammes. */
 export function boutArme(t) {
   const a = t.angle || 0;
-  const haut = t.sorte === 'canon' ? 14 : t.sorte === 'baliste' ? 6 : t.sorte === 'mage' ? 38 : t.sorte === 'tempete' ? 36 : 24;
+  const haut = t.sorte === 'canon' ? 14 : t.sorte === 'baliste' ? 6 : t.sorte === 'mage' ? 38 : t.sorte === 'tempete' ? 36 : t.sorte === 'phare' ? 40 : 24;
   const long = t.sorte === 'canon' || t.sorte === 'baliste' ? 16 : 6;
   return { x: t.x + Math.cos(a) * long, y: t.y - haut + Math.sin(a) * long * 0.6 };
 }

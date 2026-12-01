@@ -430,11 +430,8 @@ window.addEventListener('keydown', (e) => {
   if (ecran !== 'jeu' || !partie) return;
   if (!document.getElementById('question').hidden) return;
   const rang = rangDeTouche(e);
-  if (rang && rang <= ORDRE_TOURS.length) { construire(ORDRE_TOURS[rang - 1]); return; }
-  // Labyrinthe : la touche 7 est le Mur, les pouvoirs passent en 8 et 9.
-  if (partie.labyrinthe && rang === 7) { construire('mur'); return; }
-  const premier = partie.labyrinthe ? 8 : 7;
-  if (rang >= premier) { if (ORDRE_POUVOIRS[rang - premier]) choisirPouvoir(ORDRE_POUVOIRS[rang - premier]); return; }
+  if (rang) { if (rang <= ORDRE_TOURS.length) construire(ORDRE_TOURS[rang - 1]); return; }
+  if (partie.labyrinthe && (e.key === 'b' || e.key === 'B')) { construire('mur'); return; }
   const pv = ORDRE_POUVOIRS.find((n) => POUVOIRS[n].touche === e.key.toLowerCase());
   if (pv) { choisirPouvoir(pv); return; }
   if (e.key === ' ') { e.preventDefault(); basculerPause(); }

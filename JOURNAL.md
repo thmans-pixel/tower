@@ -18,3 +18,10 @@ Fait : 3 ennemis (sape, bouclier magique, vol d'or), réserve de vagues, Montagn
 Fichiers : src/data/ennemis.js, src/data/vagues.js, src/sim/partie.js, src/render/{sprites,vue}.js, src/audio/son.js, tests/nouveaux-ennemis.test.js.
 Piège : en test, `avancer` recalcule x/y des ennemis depuis leur trajet : poser le Sapeur par `d` + `positionSur`, pas par x/y.
 Prochaine étape : voir les sprites dans le navigateur, puis `/realiser 026 lot 3` (3a Poison et Phare).
+
+## 2026-12-01 — thnas — spec 026 lot 3a : Poison et Phare
+Fait : 2 tours (doses de poison cumulables ; Phare qui révèle les spectres, Signal +15 %), touches 1-9 puis 0, M/R/B, boutique sur 2 rangées, hall (`regles.json`), tests.
+État : fini (lot 3a ; reste 3b Garnison + Tour d'or ; branche empilée sur le lot 1, PR vers `spec-026-lot-1-ciblage-synergies`).
+Fichiers : src/data/tours.js, src/sim/partie.js, src/ui/{clavier,fiches,interface}.js, src/main.js, src/render/{sprites,vue}.js, tools/hall/regles.json, tests/poison-phare.test.js.
+Piège : `degats: 0` obligatoire sur le Phare (sinon NaN dans les fiches) ; les tours sans `ultimes` exigent la garde dans `prixAmelioration` ; serveur du hall à mettre à jour avant le jeu.
+Prochaine étape : voir le rendu dans le navigateur (AZERTY, 2 rangées), puis `/realiser 026 lot 3` pour 3b.

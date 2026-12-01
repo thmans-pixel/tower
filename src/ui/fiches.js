@@ -25,6 +25,9 @@ const texteDegats = (n) => nb(n.degats) + (n.salve ? ` × ${n.salve}` : '');
 /** Effets particuliers d'un niveau, en clair : [libellé, valeur, clé]. */
 export function effets(n) {
   const l = [];
+  if (n.poison) l.push(['Poison', `${n.poison.dps}/s par dose, ${n.poison.doses} doses au plus, ${n.poison.duree} s`, 'poison']);
+  if (n.phare) l.push(['Révèle', 'les spectres à sa portée, pour toutes les tours', 'phare']);
+  if (n.signal) l.push(['Signal', `+ ${pct(n.signal)} de dégâts subis à sa portée`, 'signal']);
   if (n.zone) l.push(['Zone (cases)', cases(n.zone), 'zone']);
   if (n.porteeMin) l.push(['Angle mort (cases)', cases(n.porteeMin), 'porteeMin']);
   if (n.ralenti) l.push(['Ralentit', pct(n.ralenti) + (n.aura ? ', toute la portée' : ''), 'ralenti']);
@@ -41,6 +44,7 @@ export function effets(n) {
 
 /** Pastilles : type de dégâts, volants, invisibles. */
 export function pastilles(sorte, n = statsNiveau(sorte, 0)) {
+  if (n.phare) return `<div class="pastilles"><span class="pastille oui">révèle les invisibles</span><span class="pastille non">n’attaque pas</span></div>`;
   const p = [
     n.degat === 'magique'
       ? '<span class="pastille magique" title="Ignore l’armure">magique</span>'
@@ -54,8 +58,8 @@ export function pastilles(sorte, n = statsNiveau(sorte, 0)) {
 /** Tableau de base : dégâts, tirs par seconde, portée, puis les effets. */
 export function tableau(n) {
   const l = [
-    [n.chaine ? 'Dégâts (1er)' : 'Dégâts', texteDegats(n)],
-    ['Tirs par s', n.aura ? 'en continu' : tirs(n.cadence)],
+    ...(n.phare || !n.degats ? [] : [[n.chaine ? 'Dégâts (1er)' : 'Dégâts', texteDegats(n)]]),
+    ...(n.phare ? [] : [['Tirs par s', n.aura ? 'en continu' : tirs(n.cadence)]]),
     ['Portée', (n.porteeMin ? cases(n.porteeMin) + ' à ' : '') + cases(n.portee) + ' cases'],
     ...effets(n).filter(([, , k]) => k !== 'porteeMin' && k !== 'salve'),
   ];
@@ -75,8 +79,12 @@ export function comparer(avant, apres) {
   if (degatsTir(avant) !== degatsTir(apres)) {
     l.push({ libelle: 'Dégâts', avant: texteDegats(avant), apres: texteDegats(apres), sens: degatsTir(apres) > degatsTir(avant) ? 'mieux' : 'moins' });
   }
-  if (!avant.aura && !apres.aura) cmp('Tirs par s', avant.cadence, apres.cadence, tirs, tirs, false);
-  else if (apres.aura && !avant.aura) l.push({ libelle: 'Tirs', avant: tirs(avant.cadence) + '/s', apres: 'en continu', sens: 'nouveau' });
+  if (avant.poison && apres.poison) {
+    cmp('Poison par dose', avant.poison.dps, apres.poison.dps, (d) => d + '/s');
+    cmp('Doses au plus', avant.poison.doses, apres.poison.doses, (d) => d);
+  }
+  if (avant.cadence && apres.cadence && !avant.aura && !apres.aura) cmp('Tirs par s', avant.cadence, apres.cadence, tirs, tirs, false);
+  else if (apres.aura && !avant.aura && avant.cadence) l.push({ libelle: 'Tirs', avant: tirs(avant.cadence) + '/s', apres: 'en continu', sens: 'nouveau' });
   cmp('Portée (cases)', avant.portee, apres.portee, cases);
   if (avant.zone && apres.zone) cmp('Zone (cases)', avant.zone, apres.zone, cases);
   if (avant.ralenti && apres.ralenti) cmp('Ralentit', avant.ralenti, apres.ralenti, pct);

@@ -108,6 +108,8 @@ export class Son {
         this.ton('triangle', 520, 1250, 0.18, 0.045); this.ton('sine', 780, 1870, 0.18, 0.025, 0.02); this.souffle(0.15, 0.025, 5000, 'highpass'); break;
       case 'baliste':   // claquement de corde
         this.souffle(0.05, 0.1, 1800, 'bandpass', 1800, 2); this.ton('triangle', 190, 70, 0.18, 0.12, 0, 0.002); break;
+      case 'poison':    // fiole qui éclate : glou-glou
+        this.ton('sine', 300, 620, 0.1, 0.05); this.ton('sine', 420, 220, 0.1, 0.03, 0.05); this.souffle(0.1, 0.03, 900, 'bandpass', 700, 1.5); break;
       default:
         this.ton('triangle', 480, 960, 0.14, 0.05);
     }
