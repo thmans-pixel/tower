@@ -118,6 +118,11 @@ export const CIBLAGES = {
   dernier: 'Dernier',
   fort: 'Plus fort',
   proche: 'Plus proche',
+  // Spec 026, lot 1
+  volants: 'Volants d’abord',
+  soigneurs: 'Soigneurs d’abord',
+  faible: 'Moins de PV',
+  invisibles: 'Spectres d’abord',
 };
 
 /** Prix d'une tour posée directement au niveau 3 : construction + niveau 2 + niveau 3 (spec 024). */

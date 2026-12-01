@@ -12,7 +12,7 @@ import { silhouette, suivre, poseMort, genreMort } from './monstres.js';
 import { poseTour, boutArme, DUREES } from './tours-effets.js';
 import { Ambiance } from './ambiance.js';
 import * as Laby from './labyrinthe.js';
-import { statsEffectives, trajetPrevu, enVague } from '../sim/partie.js';
+import { statsEffectives, trajetPrevu, enVague, magePres } from '../sim/partie.js';
 import { ZONES, LABYRINTHE } from '../data/labyrinthe.js';
 
 const TAILLE_MONSTRES = 1.25;   // spec 013 : monstres affichés plus gros (la logique ne change pas)
@@ -202,6 +202,13 @@ export class Vue {
             for (let i = 0; i < (e.sorte === 'baliste' ? 6 : 3); i++) this.eclats.push({ x: e.x, y: e.y - 8, vx: (Math.random() - 0.5) * 90, vy: -40 - Math.random() * 50, vie: 0.35, t: 0, col: i % 2 ? '#9b6b3d' : '#d9b58a', s: 2 });
           }
           break;
+        case 'fracas':
+          this.eclater(e.x, e.y - 6, '#bfe9ff', 10); this.texte(e.x, e.y - 30, 'Fracas !', '#bfe9ff');
+          break;
+        case 'surcharge':
+          this.anneaux.push({ x: e.x, y: e.y, r: 4, max: e.rayon, vie: 0.35, t: 0, col: '200,140,255' });
+          this.eclater(e.x, e.y - 6, '#d9a8ff', 10); this.texte(e.x, e.y - 30, 'Surcharge !', '#d9a8ff');
+          break;
         case 'soin':
           if (e.soignes) this.anneaux.push({ x: e.x, y: e.y, r: 6, max: e.rayon, vie: 0.6, t: 0, col: '93,255,154' });
           break;
@@ -364,6 +371,7 @@ export class Vue {
     // Portées.
     const sel = ui.selection && s.tours.find((t) => t.id === ui.selection);
     if (sel) this.portee(sel.x, sel.y, statsEffectives(s, sel).portee, true);
+    if (sel && (sel.sorte === 'archers' || sel.sorte === 'mage')) this.liensEnchantes(s, sel);
     let fantome = null;
     const unMur = ui.construction === 'mur';
     if (ui.construction && ui.fantome) {
@@ -521,6 +529,21 @@ export class Vue {
     const p = Math.max(0, gr.pv / gr.pvMax);
     g.fillStyle = '#1a1420'; g.fillRect(gr.x - 15, gr.y - 31, 30, 6);
     g.fillStyle = '#5aa0ff'; g.fillRect(gr.x - 14, gr.y - 30, Math.ceil(28 * p), 4);
+  }
+
+  /** Flèches enchantées (spec 026) : trait discret entre les Archers et les Mages voisins de la tour choisie. */
+  liensEnchantes(s, sel) {
+    const g = this.g;
+    g.save(); g.strokeStyle = 'rgba(190,140,255,.7)'; g.lineWidth = 2; g.setLineDash([5, 4]);
+    for (const a of s.tours) {
+      if (a.sorte !== 'archers' || !magePres(s, a)) continue;
+      for (const m of s.tours) {
+        if (m.sorte !== 'mage' || Math.hypot(m.x - a.x, m.y - a.y) > 2 * T + 1) continue;
+        if (sel !== a && sel !== m) continue;
+        g.beginPath(); g.moveTo(a.x, a.y - 10); g.lineTo(m.x, m.y - 10); g.stroke();
+      }
+    }
+    g.restore();
   }
 
   portee(x, y, r, ok) {

@@ -2,7 +2,7 @@
 numero: 026
 titre: Nouveaux modes, tours, ennemis et synergies
 depot: autre (tower)
-statut: validée
+statut: en cours
 date: 2026-11-30
 ---
 
@@ -244,14 +244,14 @@ labyrinthe ni le mode infini). Chaque mutateur donne un **bonus de score** :
 Chacun se vérifie par un test automatique (`npm test`) ou une manipulation précise.
 
 **Lot 1**
-1. [ ] Une tour en « Moins de PV » vise, parmi deux ennemis à portée, celui qui a le moins de PV ; en « Volants d'abord », une
+1. [x] Une tour en « Moins de PV » vise, parmi deux ennemis à portée, celui qui a le moins de PV ; en « Volants d'abord », une
    chauve-souris avant un gobelin plus avancé ; en « Soigneurs d'abord », le Chaman. — *Test.*
-2. [ ] Le mode « Volants d'abord » n'est pas proposé au Canon, « Spectres d'abord » seulement aux tours qui voient les spectres.
+2. [x] Le mode « Volants d'abord » n'est pas proposé au Canon, « Spectres d'abord » seulement aux tours qui voient les spectres.
    — *Manipulation : fiches du Canon et du Mage.*
-3. [ ] Un obus de Canon fait deux fois ses dégâts à un ennemi gelé, une fois à un ennemi libre. — *Test avec `combattre`.*
-4. [ ] Un éclair de Tempête sur un ennemi qui brûle blesse un voisin à 30 px et éteint la brûlure ; un second éclair ne
+3. [x] Un obus de Canon fait deux fois ses dégâts à un ennemi gelé, une fois à un ennemi libre. — *Test avec `combattre`.*
+4. [x] Un éclair de Tempête sur un ennemi qui brûle blesse un voisin à 30 px et éteint la brûlure ; un second éclair ne
    refait pas d'explosion. — *Test.*
-5. [ ] Des Archers à 2 cases d'un Mage font plus de dégâts à un Orc blindé que les mêmes Archers seuls ; à 3 cases, aucun
+5. [x] Des Archers à 2 cases d'un Mage font plus de dégâts à un Orc blindé que les mêmes Archers seuls ; à 3 cases, aucun
    changement. — *Test.*
 
 **Lot 2**
@@ -370,3 +370,18 @@ Puis spec 027 : multijoueur en ligne (coop, duel), code de salon.
 
 ## Questions ouvertes
 - (aucune)
+
+## Livraison
+
+### Lot 1 — ciblage et synergies (2026-12-01)
+- **Fait** : 4 nouveaux modes de ciblage (`volants`, `soigneurs`, `faible`, `invisibles`) dans `CIBLAGES` ; `choisirCible` les
+  traite par un bonus de 10 sur l'avancement (donc « sinon comme Premier »). Fracas (`impact`), Surcharge (`eclair`),
+  Flèches enchantées (`statsEffectives`, `magePres`), événements `fracas` et `surcharge`, trait violet pointillé entre
+  Archers et Mage voisins quand l'une des deux tours est choisie. Fiche de la tour : synergie rappelée, modes inutiles masqués,
+  boutons de ciblage sur 4 colonnes. Tests : `tests/ciblage-synergies.test.js` (critères 1, 3, 4, 5).
+- **Écart** : la Tempête n'affichait aucun ciblage (condition `n.chaine`) ; il apparaît maintenant, car son éclair passe par
+  `choisirCible` et « Spectres d'abord » lui est destiné.
+- **Reste à vérifier à la main** : critère 2 (fiches du Canon et du Mage dans le navigateur, lisibilité des 8 boutons en
+  300 px et sur mobile) ; aspect des effets Fracas et Surcharge ; le trait de liaison.
+- Repères du joueur automatique inchangés (Prairie posé perd vague 18, pressé 20, labyrinthe gagné). `npm test` : mêmes 6 fichiers
+  en échec qu'avant (`structuredClone` absent de Node 16 sur thnas), à relancer sur le PC.

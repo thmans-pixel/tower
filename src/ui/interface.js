@@ -1,9 +1,9 @@
 // Barres, panneau de tour, écrans : tout le texte à l'écran. Ne touche pas à l'état : les boutons appellent les
 // fonctions passées par main.js.
 import { TOURS, ORDRE_TOURS, CIBLAGES, statsTour, prixDirect } from '../data/tours.js';
-import { ENNEMIS } from '../data/ennemis.js';
+import { ENNEMIS, VOIENT_INVISIBLE } from '../data/ennemis.js';
 import { T, W, COLS, ROWS } from '../sim/const.js';
-import { composition, peutAppeler, bonusAppel, prixAmelioration, prixRevente, statsEffectives, enVague } from '../sim/partie.js';
+import { composition, peutAppeler, bonusAppel, prixAmelioration, prixRevente, statsEffectives, enVague, magePres } from '../sim/partie.js';
 import { spriteTour } from '../render/sprites.js';
 import { spriteMur } from '../render/labyrinthe.js';
 import { LABYRINTHE, ZONES } from '../data/labyrinthe.js';
@@ -591,6 +591,9 @@ export class Interface {
     if (n.etourdirBoss) lignes.push(['Étourdit le boss', dec(n.etourdirBoss) + ' s']);
     if (n.transperce) lignes.push(['Transperce', cases(n.transperce) + ' cases']);
     if (n.perce) lignes.push(['Ignore', pct(n.perce) + ' de l’armure']);
+    if (t.sorte === 'archers') lignes.push(['Flèches enchantées', magePres(s, t) ? 'actives : un Mage est tout près' : 'avec un Mage à 2 cases ou moins : ignorent 50 % d’armure en plus']);
+    if (t.sorte === 'canon') lignes.push(['Fracas', 'double dégât aux ennemis gelés ou étourdis']);
+    if (t.sorte === 'tempete') lignes.push(['Surcharge', 'l’éclair fait exploser un ennemi en feu']);
     lignes.push(['Vise', n.volants ? 'sol et air' : 'sol seulement']);
     if (zoneTour) lignes.push(['Zone', `${zoneTour.nom} : ${zoneTour.portee ? 'portée + 25 %' : zoneTour.degats ? 'dégâts + 25 %' : 'cadence − 25 %'}`]);
     if (s.labyrinthe) lignes.push(['Population', `${t.niveau + 1} place${t.niveau ? 's' : ''}`]);
@@ -616,8 +619,8 @@ export class Interface {
       <h3>${titre}</h3>
       ${rappel}
       <dl class="stats">${lignes.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>
-      ${n.aura || n.chaine ? '' : `<div class="etiquette">Ciblage</div>
-      <div class="ciblage">${Object.entries(CIBLAGES).map(([m, l]) =>
+      ${n.aura ? '' : `<div class="etiquette">Ciblage</div>
+      <div class="ciblage">${Object.entries(CIBLAGES).filter(([m]) => (m !== 'volants' || n.volants) && (m !== 'invisibles' || VOIENT_INVISIBLE.includes(t.sorte))).map(([m, l]) =>
         `<button data-act="cibler" data-mode="${m}" class="${t.ciblage === m ? 'actif' : ''}">${l}</button>`).join('')}</div>`}
       ${amelioration}
       ${t.aRetirer ? `<button class="action" data-act="annuler-vente">Annuler la vente</button>`

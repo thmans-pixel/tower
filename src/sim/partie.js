@@ -3,7 +3,7 @@
 // toute action du joueur passe par les commandes exportées (poser, ameliorer, vendre, cibler, appelerVague).
 import { T, DT, COMPTE_VAGUE, BONUS_AVANCE, REVENTE, ECART_GROUPES, COMPENSATION_OR, PRIME_TOUR } from './const.js';
 import { CARTES } from '../data/cartes.js';
-import { TOURS, statsTour, prixDirect } from '../data/tours.js';
+import { TOURS, CIBLAGES, statsTour, prixDirect } from '../data/tours.js';
 import { ENNEMIS, multPV, VOIENT_INVISIBLE } from '../data/ennemis.js';
 import { POUVOIRS } from '../data/pouvoirs.js';
 import { DIFFICULTES, estPrestige } from '../data/difficultes.js';
@@ -330,7 +330,7 @@ export function vendre(s, id) {
 
 export function cibler(s, id, mode) {
   const t = s.tours.find((x) => x.id === id);
-  if (!t || !['premier', 'dernier', 'fort', 'proche'].includes(mode)) return { ok: false };
+  if (!t || !Object.hasOwn(CIBLAGES, mode)) return { ok: false };
   t.ciblage = mode;
   return { ok: true };
 }
@@ -632,12 +632,18 @@ function pouvoirsJoueur(s, dt) {
 /** Avancement d'un ennemi sur son trajet, de 0 à 1 (sert aux ciblages premier et dernier). */
 const avance = (s, e) => e.d / trajetDe(s, e).longueur;
 
+/** Flèches enchantées : un Mage (n'importe quel niveau) à 2 cases ou moins de la tour. */
+export const magePres = (s, t) => s.tours.some((m) => m.sorte === 'mage' && Math.hypot(m.x - t.x, m.y - t.y) <= 2 * T + 1);
+
 /** Caractéristiques d'une tour, avec l'effet de la zone sur laquelle elle est construite (labyrinthe). */
 export function statsEffectives(s, t) {
   const n = statsTour(t);
   const z = s.labyrinthe ? zoneTour(s.carte, t) : null;
-  if (!z) return n;
+  const enchante = t.sorte === 'archers' && magePres(s, t);   // Flèches enchantées (spec 026)
+  if (!z && !enchante) return n;
   const r = { ...n };
+  if (enchante) r.perce = Math.min(1, (n.perce || 0) + 0.5);
+  if (!z) return r;
   if (z.portee) r.portee = n.portee * z.portee;
   if (z.degats) {
     r.degats = n.degats * z.degats;
@@ -660,6 +666,10 @@ export function choisirCible(s, t) {
       case 'dernier': v = -avance(s, e); break;
       case 'fort': v = e.pv; break;
       case 'proche': v = -dist; break;
+      case 'faible': v = -e.pv; break;
+      case 'volants': v = avance(s, e) + (e.vol ? 10 : 0); break;
+      case 'soigneurs': v = avance(s, e) + (e.sorte === 'cham' ? 10 : 0); break;
+      case 'invisibles': v = avance(s, e) + (e.invisible ? 10 : 0); break;
       default: v = avance(s, e);
     }
     if (v > score) { score = v; best = e; }
@@ -737,7 +747,13 @@ function eclair(s, t, n, cible) {
     points.push({ x: e.x, y: e.y - (e.vol ? 26 : 8) });
     if (n.etourdit) geler(e, n.etourdit, 0.5, n.etourdirBoss || 0);
     if (n.ralenti) ralentir(e, n.ralenti, n.duree);
+    const enFeu = t.sorte === 'tempete' && e.brule, ex = e.x, ey = e.y;
     blesser(s, e, degats, n.degat, t);
+    if (enFeu) {   // Surcharge : l'éclair fait exploser la brûlure (une seule fois)
+      e.brule = null;
+      ev(s, 'surcharge', { x: ex, y: ey, rayon: 40 });
+      for (const v of [...s.ennemis]) if (v !== e && !(v.vol && !n.volants) && Math.hypot(v.x - ex, v.y - ey) <= 40) blesser(s, v, degats * 0.5, 'magique', t);
+    }
     degats *= 1 - n.chaine.baisse;
   }
   ev(s, 'eclair', { points, sorte: t.sorte });
@@ -803,23 +819,31 @@ function impact(s, p, cible, parId) {
     if (p.gel) geler(e, p.gel, p.gelBoss || 0.5);
     if (p.brulure) e.brule = { dps: p.brulure.dps, t: p.brulure.duree, tour: p.tour, propage: p.brulure.propage || 0, explose: p.brulure.explose || null };
   };
+  // Fracas : un obus de Canon fait double dégât à un ennemi immobilisé (gel, étourdissement).
+  const fracas = (e) => {
+    if (p.sorte !== 'canon' || !(e.gel > 0)) return 1;
+    ev(s, 'fracas', { x: e.x, y: e.y });
+    return 2;
+  };
   if (p.zone) {
     ev(s, 'explosion', { x: p.tx, y: p.ty, rayon: p.zone, feu: !!p.brulure, sorte: p.sorte });
     for (const e of [...s.ennemis]) {
       if ((e.vol && !p.volants) || Math.hypot(e.x - p.tx, e.y - p.ty) > p.zone) continue;
+      const f = fracas(e);
       effets(e);
-      blesser(s, e, p.degats, p.degat, tour, p.perce);
+      blesser(s, e, p.degats * f, p.degat, tour, p.perce);
     }
     if (p.second && !p.deuxieme) (s.retards ??= []).push({ t: p.second, p: { ...p, deuxieme: true } });   // Pilonnage
     return;
   }
   if (!cible || !parId.has(cible.id) || cible.pv <= 0) return;
   ev(s, 'touche', { sorte: p.sorte, x: cible.x, y: cible.y, gel: !!p.gel });
+  const f1 = fracas(cible);
   effets(cible);
   const { x: cx, y: cy } = cible;
   if (p.gelZone) for (const e of s.ennemis) if (e !== cible && !(e.vol && !p.volants) && Math.hypot(e.x - cx, e.y - cy) <= p.gelZone) geler(e, p.gel, p.gelBoss || 0.5);
   if (p.execute && !ENNEMIS[cible.sorte].boss && cible.pv <= p.execute * cible.pvMax) blesser(s, cible, cible.pv * 10, 'magique', tour);   // Lance de titan
-  else blesser(s, cible, p.degats, p.degat, tour, p.perce);
+  else blesser(s, cible, p.degats * f1, p.degat, tour, p.perce);
   if (p.rebond) {
     // Chaque rebond part du dernier ennemi touché ; Foudre sacrée en enchaîne plusieurs (`nombre`).
     const touches = [cible];
