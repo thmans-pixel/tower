@@ -39,3 +39,11 @@ Fait : 2 tours (soldats permanents déplaçables, retour 12 s ; revenu de fin de
 Fichiers : src/data/tours.js, src/sim/partie.js, src/main.js, src/ui/{fiches,interface}.js, src/render/{sprites,vue}.js, src/audio/son.js, tests/garnison-tresor.test.js.
 Piège : les soldats de la Garnison sont des groupes de `s.renforts` avec `tour` ; leurs chiffres vivent dans le groupe (`pvS`, `dpsS`, `coupE`, `armure`). Prix d'amélioration et Chevaliers 10/s inventés : à valider.
 Prochaine étape : essayer au navigateur (AZERTY 9 et 0, Déplacer les soldats), relancer `mettre-a-jour.sh` du hall, puis `/realiser 026 lot 4`.
+
+## 2026-12-01 — thnas — spec 026 lot 4 : vétérance, talents, pouvoirs de tour
+Fait : étoiles (+5 %/3 couronnes), talents (3 par sorte, points à 20 et 60 tués), pouvoirs actifs des 6 tours d'origine (touche A, recharge, visée Salve/Carreau), écran et fiche, tests.
+État : fini côté logique ; rendu non essayé (pas de navigateur sur thnas) ; branche empilée sur le lot 3b.
+Fichiers : src/data/talents.js, src/sim/{talents,partie}.js, src/ui/interface.js, src/main.js, src/render/vue.js, style.css, tests/talents-pouvoirs.test.js.
+Piège : Node 16 de thnas sans `structuredClone` : 6 fichiers de tests échouent avant comme après (à lancer avec Node ≥ 17). Noms des talents inventés : à valider.
+Prochaine étape : essayer au navigateur (badge, étoiles, Salve, Carreau royal), puis `/realiser 026 lot 5` (mutateurs, budget fixe).
+

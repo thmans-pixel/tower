@@ -2,11 +2,12 @@
 import { W, H, T, DT, COLS, ROWS } from './sim/const.js';
 import { CARTES } from './data/cartes.js';
 import { TOURS, ORDRE_TOURS, prixDirect } from './data/tours.js';
-import { nouvellePartie, avancer, poser, poserEvoluee, ameliorer, vendre, cibler, appelerVague, peutPoser, lancerMeteores, appelerRenforts, deplacerSoldats, pouvoirPret,
+import { nouvellePartie, avancer, poser, poserEvoluee, ameliorer, vendre, cibler, appelerVague, peutPoser, lancerMeteores, appelerRenforts, deplacerSoldats, pouvoirPret, activer, choisirTalent,
   poserMur, vendreMur, annulerPrevu, raisonPose, caseLibre } from './sim/partie.js';
 import { LABYRINTHE } from './data/labyrinthe.js';
 import { aideCase } from './render/labyrinthe.js';
 import { POUVOIRS, ORDRE_POUVOIRS } from './data/pouvoirs.js';
+import { POUVOIRS_TOUR } from './data/talents.js';
 import { CHEMIN } from './sim/carte.js';
 import { etoilesPartie, enregistrerVictoire, enregistrerInfini, enregistrerAleatoire, enregistrerLabyrinthe, aleatoireOuvert, difficulteOuverte, progressionVide } from './sim/progression.js';
 import { genererCarte } from './sim/generateur.js';
@@ -120,6 +121,8 @@ const interfaceJeu = new Interface({
   },
   cibler: (m) => { if (partie) { cibler(partie, ui.selection, m); son.jouer('clic'); } },
   deplacer: () => { ui.deplacer = ui.deplacer === ui.selection ? null : ui.selection; son.jouer('clic'); },
+  talent: (talent) => { const r = partie && choisirTalent(partie, ui.selection, talent); son.jouer(r && r.ok ? 'clic' : 'erreur'); },
+  pouvoirTour: () => pouvoirDeTour(),
 });
 
 // Hall of fame (spec 018) : seul src/ui/hall.js parle au réseau.
@@ -327,10 +330,10 @@ toile.addEventListener('pointermove', (e) => {
     ui.fantome = k;
     if (change && ui.construction === 'mur' && e.buttons === 1 && partie && caseLibre(partie, k.c, k.r) && partie.or >= LABYRINTHE.prixMur) poserMur(partie, k.c, k.r);
   }
-  if (ui.pouvoir) ui.visee = pointSous(e);
+  if (ui.pouvoir || ui.viseTour) ui.visee = pointSous(e);
 });
 toile.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { ui.fantome = null; ui.visee = null; ui.survol = null; } });
-toile.addEventListener('contextmenu', (e) => { e.preventDefault(); ui.construction = null; ui.selection = null; ui.pouvoir = null; ui.visee = null; ui.verrou = null; });
+toile.addEventListener('contextmenu', (e) => { e.preventDefault(); ui.viseTour = null; ui.construction = null; ui.selection = null; ui.pouvoir = null; ui.visee = null; ui.verrou = null; });
 toile.addEventListener('pointerdown', (e) => {
   son.reveiller();
   if (mobile.actif && e.pointerType !== 'mouse') return;   // au doigt sur téléphone : gestes du mode mobile
@@ -375,6 +378,26 @@ function retirer(c, r) {
   return true;
 }
 
+/** Pouvoir actif de la tour choisie (bouton de la fiche ou touche A) : direct, ou en attente d'un point pour la Salve et le Carreau royal. */
+function pouvoirDeTour(point = null) {
+  const t = partie && partie.tours.find((x) => x.id === ui.selection);
+  const d = t && POUVOIRS_TOUR[t.sorte];
+  if (!d) return;
+  if (d.cible && !point) {
+    if (t.niveau < 2 || t.pouvoirT > 0) { son.jouer('erreur'); return; }
+    ui.viseTour = ui.viseTour === t.id ? null : t.id;
+    son.jouer('clic');
+    return;
+  }
+  const r = point ? activer(partie, t.id, point.x, point.y) : activer(partie, t.id);
+  if (r.ok) { ui.viseTour = null; ui.visee = null; son.jouer('clic'); }
+  else {
+    son.jouer('erreur');
+    const msg = { portee: 'Hors de portée', cible: 'Aucune cible', recharge: 'En recharge', niveau: 'Niveau 3 requis', hs: 'Hors service' }[r.raison];
+    if (msg) vue.texte(t.x, t.y - 30, msg, '#ff8a7a');
+  }
+}
+
 /** Un clic ou un toucher sur la carte. */
 function toucher(e) {
   if (!partie) return;
@@ -388,6 +411,8 @@ function toucher(e) {
     lancerPouvoir(v);
     return;
   }
+  if (ui.viseTour && ui.viseTour === ui.selection) { pouvoirDeTour(pointSous(e)); return; }
+  ui.viseTour = null;
   if (ui.deplacer && ui.deplacer === ui.selection) {   // Garnison : « Déplacer les soldats », puis une case du chemin
     const res = deplacerSoldats(partie, ui.deplacer, c, r);
     if (res.ok) { ui.deplacer = null; son.jouer('clic'); }
@@ -450,7 +475,8 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === 'f' || e.key === 'F') changerVitesse();
   else if (e.key === 'v' || e.key === 'V') basculerBarres();
   else if (e.key === 'c' || e.key === 'C') { ui.classement = !ui.classement; son.jouer('clic'); }
-  else if (e.key === 'Escape') { ui.deplacer = null; ui.construction = null; ui.selection = null; ui.fantome = null; ui.pouvoir = null; ui.visee = null; ui.verrou = null; }
+  else if ((e.key === 'a' || e.key === 'A') && ui.selection) pouvoirDeTour();
+  else if (e.key === 'Escape') { ui.viseTour = null; ui.deplacer = null; ui.construction = null; ui.selection = null; ui.fantome = null; ui.pouvoir = null; ui.visee = null; ui.verrou = null; }
 });
 window.addEventListener('pointerdown', () => son.reveiller(), { once: true });
 document.addEventListener('visibilitychange', () => {

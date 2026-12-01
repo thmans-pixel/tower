@@ -274,12 +274,12 @@ Chacun se vérifie par un test automatique (`npm test`) ou une manipulation pré
 17. [x] Repères du joueur automatique (Prairie, Désert, Montagne, labyrinthe) inchangés à ± 1 vie. — *`npm run simulate`.*
 
 **Lot 4**
-18. [ ] Après 3 couronnes, une tour a une étoile et fait 5 % de dégâts en plus ; jamais plus de 5 étoiles. — *Test.*
-19. [ ] `activer` refuse une tour de niveau 1 ou 2, et une tour en recharge ; la Rafale triple la cadence pendant 4 s. — *Test.*
-20. [ ] Chaque pouvoir de tour se lance depuis la fiche, montre sa recharge et produit un effet visible. — *Manipulation.*
-20a. [ ] Une tour gagne un point de talent à 20 d'expérience et un second à 60 ; `choisirTalent` refuse sans point libre et
+18. [x] Après 3 couronnes, une tour a une étoile et fait 5 % de dégâts en plus ; jamais plus de 5 étoiles. — *Test.*
+19. [x] `activer` refuse une tour de niveau 1 ou 2, et une tour en recharge ; la Rafale triple la cadence pendant 4 s. — *Test.*
+20. [~] Chaque pouvoir de tour se lance depuis la fiche, montre sa recharge et produit un effet visible. — *Manipulation.*
+20a. [x] Une tour gagne un point de talent à 20 d'expérience et un second à 60 ; `choisirTalent` refuse sans point libre et
     un talent déjà pris ; des Archers avec « Portée + 10 % » visent un ennemi à 1,08 × leur portée d'origine. — *Test.*
-20b. [ ] Le badge « Talent ! » apparaît quand un point attend ; le choix dans la fiche l'enlève ; la vente perd les talents.
+20b. [~] Le badge « Talent ! » apparaît quand un point attend ; le choix dans la fiche l'enlève ; la vente perd les talents.
     — *Manipulation.*
 
 **Lot 5**
@@ -433,3 +433,19 @@ Puis spec 027 : multijoueur en ligne (coop, duel), code de salon.
 - **À vérifier à la main** : aspect des deux sprites, des soldats en 3 et en 2, du bouton « Déplacer les soldats », boutique à dix boutons
   (étroit, mobile) ; équilibre réel (le joueur automatique ne les pose pas : repères inchangés, Prairie posé perd vague 18, pressé 20).
 
+### Lot 4 — Vétérance, talents et pouvoirs de tour (2026-12-01)
+- **Fait** : `src/data/talents.js` (`VETERANCE`, `SEUILS_TALENTS`, `TALENTS` = 8 sortes × 3, `POUVOIRS_TOUR` = 6) et `src/sim/talents.js`
+  (`etoiles`, `pointsLibres`, `xpRestante`, `appliquerTalents`, pur). `statsEffectives` applique étoiles (+5 % sur dégâts, brûlure, poison,
+  soldats) puis talents ; la Garnison lit maintenant `statsEffectives` (soldats + 20 % PV, retour 8 s). Expérience `t.xp` (`gagnerXp` : 1 par
+  tué ou mise à terre, 10 par boss), événements `point`, `talent`, `etoile`. Commandes `choisirTalent(s, id, talent)` (refus `point`, `deja`,
+  `impossible`) et `activer(s, id, x, y)` (refus `niveau`, `recharge`, `hs`, `cible`, `portee`, `impossible`) ; recharge `t.pouvoirT`, Rafale
+  `t.rafale` (recharge de tir × 3), projectile commun `nouveauProjectile`. Événements `pouvoirTour`, `carreauRoyal`.
+  Écran : étoiles sous la tour, badge « Talent ! », fiche (Vétérance, Expérience, trois talents, bouton de pouvoir avec recharge), touche A,
+  visée en deux temps pour la Salve et le Carreau royal (`ui.viseTour`). Tests : `tests/talents-pouvoirs.test.js`.
+- **Choix à valider** : noms des talents (la spec ne donnait que les effets) ; les étoiles s'ajoutent aussi à la Garnison ; Nova et Gel total
+  touchent les volants seulement si la tour les vise ; le Carreau royal part vers le point cliqué (n'importe où), la Salve en rond de 22 px.
+- **Écart** : critères 20 et 20b restent `[~]` : à essayer au navigateur (aucun navigateur sur thnas). Le sprite n'a pas de motif propre pour
+  chaque pouvoir : anneau doré, éclats et texte.
+- **Repères** : joueur automatique (étoiles seules, il ne choisit ni talent ni pouvoir) à une vague près (Normal 18-20 / Difficile 7 au lieu de 8).
+  Six fichiers de tests échouent sous Node 16 de thnas (`structuredClone`), avant comme après ce lot : à relancer avec Node ≥ 17.
+- **Hall** : `regles.json` inchangé ; les plafonds de dégâts par vague (20 000) sont à surveiller avec Nova et Carreau royal.
