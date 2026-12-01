@@ -487,7 +487,9 @@ function deplacer(s, dt) {
       s.ennemis.splice(i, 1);
       s.vivants[e.vague]--;
       s.vies = Math.max(0, s.vies - d.vies);
-      ev(s, 'fuite', { sorte: e.sorte, vies: d.vies });
+      let vole = 0;
+      if (d.vole) { vole = Math.max(0, Math.min(s.or, d.vole.base + e.vague)); s.or -= vole; ev(s, 'vol', { x: e.x, y: e.y, or: vole }); }
+      ev(s, 'fuite', { sorte: e.sorte, vies: d.vies, vole });
       if (s.vies <= 0) { s.fin = 'defaite'; ev(s, 'defaite'); return; }
       continue;
     }
@@ -532,6 +534,18 @@ function pouvoirsEnnemis(s, dt) {
       if (e.invisT <= 0) {
         e.invisible = !e.invisible;
         e.invisT = e.invisible ? d.invisible.duree : d.invisible.toutes - d.invisible.duree;
+      }
+    }
+    if (d.sape) {   // Sapeur : met la tour la plus proche hors service
+      e.sapeT = (e.sapeT ?? d.sape.toutes) - dt;
+      if (e.sapeT <= 0) {
+        let cible = null, dmin = d.sape.rayon;
+        for (const t of s.tours) { const dd = Math.hypot(t.x - e.x, t.y - e.y); if (dd <= dmin) { dmin = dd; cible = t; } }
+        if (cible) {
+          cible.hs = d.sape.duree;
+          e.sapeT = d.sape.toutes;
+          ev(s, 'sape', { x: e.x, y: e.y, tx: cible.x, ty: cible.y, id: cible.id });
+        } else e.sapeT = 0;   // rien à portée : il sapera dès qu'une tour s'approche
       }
     }
     if (e.rugit > 0) e.rugit -= dt;
@@ -681,6 +695,7 @@ const VITESSE_PROJ = { archers: 520, canon: 300, givre: 420, mage: 360, baliste:
 
 function tirer(s, dt) {
   for (const t of s.tours) {
+    if (t.hs > 0) { t.hs -= dt; continue; }   // hors service (Sapeur)
     t.recharge -= dt;
     if (t.tir > 0) t.tir -= dt;
     if (t.recharge > 0) continue;
@@ -881,7 +896,13 @@ function impact(s, p, cible, parId) {
 export function blesser(s, e, degats, type, tour, perce = 0, continu = false) {
   if (e.pv <= 0) return;
   const armure = type === 'physique' ? ENNEMIS[e.sorte].armure * (1 - perce) : 0;
-  const reel = degats * (1 - armure) * (e.fragile ? 1 + e.fragile.part : 1);
+  let reel = degats * (1 - armure) * (e.fragile ? 1 + e.fragile.part : 1);
+  if (type === 'magique') {   // Bouclier : la magie perd la moitié de sa force près de lui (sans cumul)
+    for (const b of s.ennemis) {
+      const bc = ENNEMIS[b.sorte].bouclier;
+      if (bc && Math.hypot(b.x - e.x, b.y - e.y) <= bc.rayon) { reel *= bc.magie; break; }
+    }
+  }
   if (!continu) ev(s, 'blesse', { id: e.id, x: e.x, y: e.y, vol: e.vol, armure: armure >= 0.2 });
   const avant = e.pv;
   e.pv -= reel;

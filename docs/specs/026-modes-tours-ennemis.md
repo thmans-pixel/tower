@@ -255,10 +255,10 @@ Chacun se vérifie par un test automatique (`npm test`) ou une manipulation pré
    changement. — *Test.*
 
 **Lot 2**
-6. [ ] Un Sapeur à 60 px d'une tour la met hors service 3 s : elle ne tire pas pendant ce temps, puis reprend. — *Test.*
-7. [ ] Un ennemi à côté d'un Bouclier perd moitié moins de PV sous un tir de Mage, autant sous un tir d'Archers. — *Test.*
-8. [ ] Un Voleur qui atteint le château retire une vie et 15 + n pièces d'or (jamais sous zéro). — *Test.*
-9. [ ] Les 30 vagues de la Montagne sont identiques à celles d'avant le lot ; Voleur, Sapeur et Bouclier apparaissent dans les
+6. [x] Un Sapeur à 60 px d'une tour la met hors service 3 s : elle ne tire pas pendant ce temps, puis reprend. — *Test.*
+7. [x] Un ennemi à côté d'un Bouclier perd moitié moins de PV sous un tir de Mage, autant sous un tir d'Archers. — *Test.*
+8. [x] Un Voleur qui atteint le château retire une vie et 15 + n pièces d'or (jamais sous zéro). — *Test.*
+9. [x] Les 30 vagues de la Montagne sont identiques à celles d'avant le lot ; Voleur, Sapeur et Bouclier apparaissent dans les
    vagues générées à partir des vagues 9, 15 et 16. — *Test.*
 
 **Lot 3**
@@ -385,3 +385,16 @@ Puis spec 027 : multijoueur en ligne (coop, duel), code de salon.
   300 px et sur mobile) ; aspect des effets Fracas et Surcharge ; le trait de liaison.
 - Repères du joueur automatique inchangés (Prairie posé perd vague 18, pressé 20, labyrinthe gagné). `npm test` : mêmes 6 fichiers
   en échec qu'avant (`structuredClone` absent de Node 16 sur thnas), à relancer sur le PC.
+
+### Lot 2 — Sapeur, Bouclier, Voleur (2026-12-01)
+- **Fait** : `ENNEMIS.sapeur|bouclier|voleur` (chiffres de la spec), réserve des vagues générées (Voleur dès la 9, Sapeur dès la 15,
+  Bouclier dès la 16) ; `genererVague(graine, n, taille, reserve)` et `VAGUES_MONTAGNE` construite avec l'ancienne réserve
+  (`RESERVE_ANCIENNE`), vérifiée par `tests/donnees/vagues-montagne.json` (copie des 30 vagues d'avant). Sape (`t.hs`, événement
+  `sape`, la tour ne tire ni ne charge pendant la panne), bouclier (dans `blesser`, magie × 0,5 à 70 px, sans cumul), vol (dans
+  `deplacer`, événement `vol`, `fuite.vole`). Sprites en code, tour grisée avec étincelles, bulle du Bouclier, sons.
+  Tests : `tests/nouveaux-ennemis.test.js` (critères 6 à 9).
+- **Précisions** : un Sapeur sans tour à 80 px garde son pouvoir prêt et sape dès qu'une tour s'approche ; la panne d'une tour dans le
+  labyrinthe ne change rien aux obstacles (elle y reste posée).
+- **À vérifier à la main** : aspect des trois sprites, de la bulle du Bouclier et de la tour hors service ; texte « −N or volés ».
+- Équilibre : Prairie posé/pressé inchangés (vagues 18 et 20) ; labyrinthe gagné (vague 25) ; cartes aléatoires de 20 vagues, 7
+  victoires sur 8 (comme avant), le joueur automatique ne se préoccupe pas des pouvoirs des nouveaux monstres.
