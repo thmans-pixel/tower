@@ -278,14 +278,14 @@ export class Vue {
           this.anneaux.push({ x: e.x, y: e.y, r: 4, max: 36, vie: 0.6, t: 0, col: '160,160,170' }, { x: e.x2, y: e.y2, r: 4, max: 36, vie: 0.6, t: 0, col: '160,160,170' });
           break;
         case 'tourDeLaVague':
-          this.bandeau = { texte: 'Tour de la vague : ' + e.nom, sous: '+' + e.or + ' or · vague ' + e.vague + ' terminée', t: 0, vie: 2.4 };
+          this.bandeau = { texte: 'Tour de la vague : ' + e.nom, sous: (e.or ? '+' + e.or + ' or · ' : '') + 'vague ' + e.vague + ' terminée', t: 0, vie: 2.4 };
           this.couronnes.push({ x: e.x, y: e.y, t: 0, vie: 4 });
-          this.texte(e.x, e.y - 36, '+' + e.or, '#f2c14e');
+          if (e.or) this.texte(e.x, e.y - 36, '+' + e.or, '#f2c14e');
           break;
         case 'revenuTresor':
           this.texte(e.x, e.y - 40, '+' + e.or + ' or', '#f2c14e'); this.eclater(e.x, e.y - 30, '#f2c14e', 8); this.eclater(e.x, e.y - 30, '#fff1a8', 4);
           break;
-        case 'finVague': this.bandeau = { texte: 'Vague ' + e.vague + ' terminée', sous: '+' + e.or + ' or', t: 0, vie: 1.8 }; break;
+        case 'finVague': this.bandeau = { texte: 'Vague ' + e.vague + ' terminée', sous: e.or ? '+' + e.or + ' or' : '', t: 0, vie: 1.8 }; break;
         case 'bonusAppel': this.texte(W - 120, H - 30, '+' + e.or + ' or', '#f2c14e'); break;
         default:
       }
@@ -315,9 +315,10 @@ export class Vue {
       for (let i = 0; i < 14; i++) this.eclats.push({ x: e.x, y: e.y - 24, vx: (Math.random() - 0.5) * 260, vy: -120 - Math.random() * 160, vie: 0.9 + Math.random() * 0.4, t: 0, col: i % 2 ? '#5b4a3a' : col, s: 4 + (i % 3) * 2 });
       this.anneaux.push({ x: e.x, y: e.y, r: 8, max: 110, vie: 0.6, t: 0, col: '255,190,80' });
       this.secousse = 0.8;
-      this.bandeau = { texte: 'L’Ogre chef de guerre est vaincu !', sous: '+' + e.or + ' or', t: 0, vie: 2.4 };
+      this.bandeau = { texte: 'L’Ogre chef de guerre est vaincu !', sous: e.or ? '+' + e.or + ' or' : '', t: 0, vie: 2.4 };
     } else this.eclater(e.x, e.y - (e.vol ? 18 : 8), col, 5);
     // Pièce d'or vers le compteur (au plus 25 à la fois ; sinon le compteur pulse directement).
+    if (!e.or) return;   // Budget fixe : rien à encaisser
     if (this.pieces.length < 25 && this.cibleOr) this.pieces.push({ x0: e.x, y0: e.y - 16, t: 0, vie: 0.55 + Math.random() * 0.15 });
     else this.surPiece?.();
   }
@@ -408,7 +409,7 @@ export class Vue {
       fantome = { c, r, ok, raison };
       if (!unMur) {
         const z = s.labyrinthe && s.carte.zoneEn(c, r);
-        this.portee(c * T + T / 2, r * T + T / 2, TOURS[ui.construction].niveaux[0].portee * ((z && ZONES[z.sorte].portee) || 1), ok);
+        this.portee(c * T + T / 2, r * T + T / 2, TOURS[ui.construction].niveaux[0].portee * (TOURS[ui.construction].niveaux[0].garnison ? 1 : s.multPortee) * ((z && ZONES[z.sorte].portee) || 1), ok);
       }
     }
     if (s.labyrinthe) this.solLabyrinthe(s, fantome);

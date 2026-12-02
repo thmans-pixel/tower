@@ -3,14 +3,15 @@ import { W, H, T, DT, COLS, ROWS } from './sim/const.js';
 import { CARTES } from './data/cartes.js';
 import { TOURS, ORDRE_TOURS, prixDirect } from './data/tours.js';
 import { nouvellePartie, avancer, poser, poserEvoluee, ameliorer, vendre, cibler, appelerVague, peutPoser, lancerMeteores, appelerRenforts, deplacerSoldats, pouvoirPret, activer, choisirTalent,
-  poserMur, vendreMur, annulerPrevu, raisonPose, caseLibre } from './sim/partie.js';
+  poserMur, vendreMur, annulerPrevu, raisonPose, caseLibre, scoreMutateurs } from './sim/partie.js';
 import { LABYRINTHE } from './data/labyrinthe.js';
 import { aideCase } from './render/labyrinthe.js';
 import { POUVOIRS, ORDRE_POUVOIRS } from './data/pouvoirs.js';
 import { POUVOIRS_TOUR } from './data/talents.js';
 import { CHEMIN } from './sim/carte.js';
-import { etoilesPartie, enregistrerVictoire, enregistrerInfini, enregistrerAleatoire, enregistrerLabyrinthe, aleatoireOuvert, difficulteOuverte, progressionVide } from './sim/progression.js';
+import { etoilesPartie, enregistrerVictoire, enregistrerInfini, enregistrerAleatoire, enregistrerLabyrinthe, enregistrerMutateurs, aleatoireOuvert, difficulteOuverte, progressionVide } from './sim/progression.js';
 import { genererCarte } from './sim/generateur.js';
+import { filtrerMutateurs } from './data/mutateurs.js';
 import { scoreInfini } from './sim/partie.js';
 import { HallUi } from './ui/hall.js';
 import { charger, enregistrer, effacer, chargerReglages, chargerReglagesTours } from './ui/sauvegarde.js';
@@ -59,6 +60,7 @@ let partie = null;          // partie en cours
 let apercu = null;          // carte affichée derrière les écrans de menu
 let idCarte = 'prairie';
 let mode = 'campagne';         // choix de l'écran des cartes : campagne, carte aléatoire ou mode infini
+let mutateurs = [];            // cases cochées sur l'écran des cartes (spec 026), gardées jusqu'au rechargement de la page
 const alea = { theme: 'prairie', longueur: 25, graine: numeroAuHasard(), vignette: null };
 const laby = { graine: numeroAuHasard(), vignette: null };   // terrain du labyrinthe montré au menu, puis joué
 let progression = charger();   // cartes débloquées, étoiles, difficulté choisie, son
@@ -96,6 +98,7 @@ const interfaceJeu = new Interface({
   enfant: (v) => { progression.enfant = v; progression.ageRepondu = true; enregistrer(progression); son.jouer('clic'); },
   difficulte: (d) => { if (!difficulteOuverte(progression, d)) return; progression.difficulte = d; enregistrer(progression); afficherCartes(); son.jouer('clic'); },
   mode: (m) => { mode = m; afficherCartes(); son.jouer('clic'); },
+  mutateur: (nom, coche) => { mutateurs = filtrerMutateurs(coche ? [...mutateurs, nom] : mutateurs.filter((m) => m !== nom)); afficherCartes(); son.jouer('clic'); },
   alea: async (changement) => {
     if (changement.graine === 'hasard') changement.graine = numeroAuHasard();
     Object.assign(alea, changement);
@@ -161,7 +164,7 @@ function afficherCartes() {
     laby.graine = numeroAuHasard();
     vignetteLabyrinthe().then((v) => { laby.vignette = v; afficherCartes(); });
   }
-  interfaceJeu.listeCartes(CARTES, vignette, progression, mode, alea, laby);
+  interfaceJeu.listeCartes(CARTES, vignette, progression, mode, alea, laby, mutateurs);
   interfaceJeu.majVivaldi(progression.vivaldi);
 }
 
@@ -204,7 +207,7 @@ async function commencer(id, memeTerrain = false) {
   if (maze && !memeTerrain) laby.graine = numeroAuHasard();
   if (maze) { laby.vignette = null; mode = 'labyrinthe'; }
   const d = await decorsDe(maze ? 'prairie' : typeof id === 'object' ? id.id : id);
-  partie = nouvellePartie(id, progression.difficulte, { infini: !maze && typeof id !== 'object' && mode === 'infini' && progression.infiniOuvert, graine: laby.graine });
+  partie = nouvellePartie(id, progression.difficulte, { infini: !maze && typeof id !== 'object' && mode === 'infini' && progression.infiniOuvert, graine: laby.graine, mutateurs });
   vue.preparer(partie.carte, d);
   Object.assign(ui, { construction: null, fantome: null, selection: null, pouvoir: null, visee: null, verrou: null, aide: null });
   vitesse = 1; enPause = false; reste = 0; finMontree = false;
@@ -278,6 +281,12 @@ function bilanPartie(s) {
     enregistrer(progression);
     bilan.nouvelles = r.nouvelles.map((c) => CARTES[c].nom);
     bilan.infini = r.infini;
+  }
+  if (s.mutateurs.length && s.fin === 'victoire') {   // spec 026 : record de score avec mutateurs, sur l'appareil seulement
+    const r = enregistrerMutateurs(progression, idCarte, s.difficulte, scoreMutateurs(s));
+    progression = r.progression;
+    enregistrer(progression);
+    bilan.record = r.record;
   }
   return bilan;
 }

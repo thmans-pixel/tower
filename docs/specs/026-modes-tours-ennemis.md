@@ -283,12 +283,12 @@ Chacun se vérifie par un test automatique (`npm test`) ou une manipulation pré
     — *Manipulation.*
 
 **Lot 5**
-21. [ ] Chaque mutateur produit son effet (vitesse × 1,3 ; vente refusée ; portée × 0,8 ; Ogre aux vagues 5, 10, 15… ; or et
+21. [x] Chaque mutateur produit son effet (vitesse × 1,3 ; vente refusée ; portée × 0,8 ; Ogre aux vagues 5, 10, 15… ; or et
     vies ; aucun revenu en Budget fixe). — *Un test par mutateur.*
-22. [ ] Une victoire avec 8 vies, Brouillard et Sans revente donne le score 8 × 1,35 = 11 ; le record local est gardé.
+22. [x] Une victoire avec 8 vies, Brouillard et Sans revente donne le score 8 × 1,35 = 11 ; le record local est gardé.
     — *Test sur la logique de score et la progression.*
-23. [ ] Une partie avec mutateurs ne produit aucun envoi au hall. — *Test de `scoreHall`.*
-24. [ ] Le joueur automatique « posé » gagne la Prairie en Normal en Budget fixe. — *`simulate`, valeur notée.*
+23. [x] Une partie avec mutateurs ne produit aucun envoi au hall. — *Test de `scoreHall`.*
+24. [x] Le joueur automatique « posé » gagne la Prairie en Normal en Budget fixe. — *`simulate`, valeur notée.*
 
 **Lot 6**
 25. [ ] `defiDeLaSemaine('2026-S49')` donne toujours le même défi ; deux semaines voisines donnent des défis différents.
@@ -449,3 +449,17 @@ Puis spec 027 : multijoueur en ligne (coop, duel), code de salon.
 - **Repères** : joueur automatique (étoiles seules, il ne choisit ni talent ni pouvoir) à une vague près (Normal 18-20 / Difficile 7 au lieu de 8).
   Six fichiers de tests échouent sous Node 16 de thnas (`structuredClone`), avant comme après ce lot : à relancer avec Node ≥ 17.
 - **Hall** : `regles.json` inchangé ; les plafonds de dégâts par vague (20 000) sont à surveiller avec Nova et Carreau royal.
+
+### Lot 5 — Mutateurs et budget fixe (2026-12-03)
+- **Fait** : `src/data/mutateurs.js` ; `options.mutateurs` appliqués par `appliquerMutateurs` (`multVitesse`, `multPortee`, `multGain`,
+  `multBonus`, `bossTous`, `budgetFixe`), ignorés en labyrinthe et en mode infini ; `scoreMutateurs` ; record local
+  `progression.mutateurs` (`enregistrerMutateurs` ; cartes aléatoires : les 20 dernières) ; `scoreHall` vide. Écran : bouton
+  « Mutateurs » et cases à cocher, record sur les cartes, rappel sous la carte en jeu, bouton « Sans revente », score en fin de partie.
+  Tests : `tests/mutateurs.test.js` (critères 21 à 24).
+- **Chiffre réglé** : Budget fixe = or de départ **× 20** et non × 6. Depuis la spec 025, « posé » perd vague 16 à × 6, gagne avec
+  1 vie à × 15, 5 vies à × 20 (Prairie, Normal). Désert et Montagne restent perdus à × 20.
+- **Choix à valider** : « Or ÷ 2 » divise aussi le bonus d'appel anticipé, pas la Tour d'or ni la revente ; Brouillard réduit aussi
+  le Phare et le Comptoir, pas le déplacement des soldats de la Garnison ; la sélection des mutateurs n'est pas gardée après rechargement.
+- **À vérifier à la main** : écran des cartes (liste des mutateurs, mobile), écran de fin.
+- `npm test` (Node 16 avec un `structuredClone` ajouté le temps de l'essai) : seul échec, le test d'équilibre de la Montagne
+  (`infini.test.js`), déjà en échec sur `origin/main` avant les lots 4 et 5.
