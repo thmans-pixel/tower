@@ -114,7 +114,7 @@ Prochaine étape : fusionner #67, critère 34 sur un second appareil, puis spec 
 
 ## 2026-12-03 — thnas — spec 027 : coopération à deux, rédigée
 Fait : 13 questions tranchées une par une avec Thibault ; spec docs/specs/027-cooperation-en-ligne.md écrite (6 lots), rien de codé.
-État : partiel, statut « à valider » (4 choix proposés en fin de spec) ; branche spec-027-cooperation, non poussée.
+État : partiel, statut « à valider » (tous les choix tranchés, dont « Donner 50 » ; reste la validation du texte) ; branche spec-027-cooperation, non poussée.
 Fichiers : docs/specs/027-cooperation-en-ligne.md, JOURNAL.md.
 Piège : nouveau service exposé (tower-salon, 8030) : relecture gardien-enfants aux lots 1 et 6, installation sudo une fois.
 Prochaine étape : validation de la spec par Thibault, PR, puis lot 1 ; critère 34 de la spec 026 sur un second appareil.

@@ -23,7 +23,6 @@ Thibault veut que deux joueurs, chacun sur son appareil, défendent **la même p
 ## Hors périmètre
 - Duel « envoie des monstres » : spec 028, écrite après des essais de la coopération en famille.
 - Plus de deux joueurs, discussion, messages ou dessins entre joueurs, liste de salons publics, spectateurs.
-- Don d'or entre les deux bourses.
 - Reprise de la partie par l'invité si l'hôte disparaît.
 - Course contre un fantôme jouée à deux, et code de course tiré d'une partie à deux.
 - Listes « à deux » pour la meilleure tour et le défi de la semaine.
@@ -53,7 +52,9 @@ Thibault veut que deux joueurs, chacun sur son appareil, défendent **la même p
   - chaque tour et chaque mur a un propriétaire, repéré par sa couleur ; seul lui peut l'améliorer, le vendre, changer
     son ciblage, son talent, déplacer sa garnison ou lancer son pouvoir ;
   - la récompense de « tour de la vague », le revenu de la Tour d'or et le prix de vente vont au propriétaire ;
-  - mutateur Budget fixe : la somme de départ est coupée en deux.
+  - mutateur Budget fixe : la somme de départ est coupée en deux ;
+  - bouton **« Donner 50 »** : chacun peut donner 50 or à l'autre, sans limite de fois tant qu'il les a ; l'autre voit le
+    don arriver.
 
 ### Temps
 - **Vagues** : « Prêt » ; la vague part quand les deux sont prêts (la première comprise), sinon au bout du compte à
@@ -80,7 +81,7 @@ Thibault veut que deux joueurs, chacun sur son appareil, défendent **la même p
 
 ## Conception
 - **L'hôte calcule seul.** L'invité ne fait pas tourner la simulation : il envoie ses gestes (`poser`, `ameliorer`,
-  `vendre`, `cibler`, pouvoirs, murs, « Prêt », pause, vitesse) et reçoit des **instantanés** de la partie (10 par
+  `vendre`, `cibler`, pouvoirs, murs, don, « Prêt », pause, vitesse) et reçoit des **instantanés** de la partie (10 par
   seconde) avec les événements, qu'il affiche en lissant les déplacements.
 - `src/sim/coop.js` (pur, testé sous Node) : joueurs, bourses, propriétaires, votes, liste blanche des gestes. Toute
   commande de l'invité y est vérifiée par l'hôte comme un clic local ; un geste inconnu ou mal formé est ignoré.
@@ -131,21 +132,22 @@ Thibault veut que deux joueurs, chacun sur son appareil, défendent **la même p
 **Lot 3**
 8. [ ] La somme des deux bourses suit exactement l'or du solo à gestes égaux. — *Test.*
 9. [ ] Un joueur ne peut ni améliorer, ni vendre, ni régler la tour de l'autre. — *Test.*
+10. [ ] « Donner 50 » déplace exactement 50 or ; refusé avec moins de 50 ou en bourse commune. — *Test.*
 
 **Lot 4**
-10. [ ] Coupure : pause ; retour avant 5 minutes : la partie reprend ; continuer seul : or et tours repris, rien de classé. — *Test + manipulation.*
+11. [ ] Coupure : pause ; retour avant 5 minutes : la partie reprend ; continuer seul : or et tours repris, rien de classé. — *Test + manipulation.*
 
 **Lot 5**
-11. [ ] Chaque mode de la liste se lance et se termine à deux ; au labyrinthe, les poses prévues des deux s'appliquent. — *Test + manipulation.*
+12. [ ] Chaque mode de la liste se lance et se termine à deux ; au labyrinthe, les poses prévues des deux s'appliquent. — *Test + manipulation.*
 
 **Lot 6**
-12. [ ] Une victoire débloque chez les deux ; les records solo sont inchangés. — *Test.*
-13. [ ] Le hall refuse un envoi sans les deux pseudos valides, range une équipe avec un enfant chez les enfants et lui
+13. [ ] Une victoire débloque chez les deux ; les records solo sont inchangés. — *Test.*
+14. [ ] Le hall refuse un envoi sans les deux pseudos valides, range une équipe avec un enfant chez les enfants et lui
     applique les filtres. — *Test serveur.*
 
 **Tous les lots**
-14. [ ] `npm test` passe ; `src/sim/` n'importe ni l'affichage ni le réseau ; le jeu seul se comporte comme avant. — *`npm test`, grep.*
-15. [ ] Essai réel entre deux appareils, dont un hors du réseau de la maison. — *Manipulation.*
+15. [ ] `npm test` passe ; `src/sim/` n'importe ni l'affichage ni le réseau ; le jeu seul se comporte comme avant. — *`npm test`, grep.*
+16. [ ] Essai réel entre deux appareils, dont un hors du réseau de la maison. — *Manipulation.*
 
 ## Décisions de Thibault (2026-12-03)
 - Coopération d'abord ; duel en spec 028.
@@ -156,9 +158,7 @@ Thibault veut que deux joueurs, chacun sur son appareil, défendent **la même p
 - **Tous les modes**.
 - Coupure : pause, retour de l'invité, l'hôte peut finir seul.
 - Hall « à deux » : campagne, infini, labyrinthe ; une équipe avec un enfant va chez les enfants.
-
-## Choix proposés, à confirmer à la validation
-- Défi de la semaine jouable à deux mais non classé ; course contre un fantôme hors périmètre.
+- Défi de la semaine jouable à deux, non classé ; course contre un fantôme laissée en solo.
 - Envoi au hall « à deux » avec l'accord des deux joueurs.
-- Continuer seul retire la partie de tous les classements.
-- Pas de don d'or entre bourses.
+- Continuer seul : la partie n'est classée nulle part ; une victoire débloque.
+- Don d'or : bouton « Donner 50 » en mode chacun sa bourse.
