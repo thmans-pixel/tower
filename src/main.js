@@ -2,16 +2,19 @@
 import { W, H, T, DT, COLS, ROWS } from './sim/const.js';
 import { CARTES } from './data/cartes.js';
 import { TOURS, ORDRE_TOURS, prixDirect } from './data/tours.js';
-import { nouvellePartie, avancer, poser, poserEvoluee, ameliorer, vendre, cibler, appelerVague, peutPoser, lancerMeteores, appelerRenforts, deplacerSoldats, pouvoirPret,
-  poserMur, vendreMur, annulerPrevu, raisonPose, caseLibre } from './sim/partie.js';
+import { nouvellePartie, avancer, poser, poserEvoluee, ameliorer, vendre, cibler, appelerVague, peutPoser, lancerMeteores, appelerRenforts, deplacerSoldats, pouvoirPret, activer, choisirTalent,
+  poserMur, vendreMur, annulerPrevu, raisonPose, caseLibre, scoreMutateurs } from './sim/partie.js';
 import { LABYRINTHE } from './data/labyrinthe.js';
 import { aideCase } from './render/labyrinthe.js';
 import { POUVOIRS, ORDRE_POUVOIRS } from './data/pouvoirs.js';
+import { POUVOIRS_TOUR } from './data/talents.js';
 import { CHEMIN } from './sim/carte.js';
-import { etoilesPartie, enregistrerVictoire, enregistrerInfini, enregistrerAleatoire, enregistrerLabyrinthe, aleatoireOuvert, difficulteOuverte, progressionVide } from './sim/progression.js';
+import { etoilesPartie, enregistrerVictoire, enregistrerInfini, enregistrerAleatoire, enregistrerLabyrinthe, enregistrerMutateurs, aleatoireOuvert, difficulteOuverte, progressionVide } from './sim/progression.js';
 import { genererCarte } from './sim/generateur.js';
+import { filtrerMutateurs } from './data/mutateurs.js';
 import { scoreInfini } from './sim/partie.js';
 import { HallUi } from './ui/hall.js';
+import { EditeurUi } from './ui/editeur.js';
 import { charger, enregistrer, effacer, chargerReglages, chargerReglagesTours } from './ui/sauvegarde.js';
 import { appliquerReglages, reglagesModifies as difficulteModifiee } from './data/difficultes.js';
 import { appliquerReglagesTours, reglagesToursModifies } from './data/reglages-tours.js';
@@ -58,6 +61,7 @@ let partie = null;          // partie en cours
 let apercu = null;          // carte affichée derrière les écrans de menu
 let idCarte = 'prairie';
 let mode = 'campagne';         // choix de l'écran des cartes : campagne, carte aléatoire ou mode infini
+let mutateurs = [];            // cases cochées sur l'écran des cartes (spec 026), gardées jusqu'au rechargement de la page
 const alea = { theme: 'prairie', longueur: 25, graine: numeroAuHasard(), vignette: null };
 const laby = { graine: numeroAuHasard(), vignette: null };   // terrain du labyrinthe montré au menu, puis joué
 let progression = charger();   // cartes débloquées, étoiles, difficulté choisie, son
@@ -95,6 +99,7 @@ const interfaceJeu = new Interface({
   enfant: (v) => { progression.enfant = v; progression.ageRepondu = true; enregistrer(progression); son.jouer('clic'); },
   difficulte: (d) => { if (!difficulteOuverte(progression, d)) return; progression.difficulte = d; enregistrer(progression); afficherCartes(); son.jouer('clic'); },
   mode: (m) => { mode = m; afficherCartes(); son.jouer('clic'); },
+  mutateur: (nom, coche) => { mutateurs = filtrerMutateurs(coche ? [...mutateurs, nom] : mutateurs.filter((m) => m !== nom)); afficherCartes(); son.jouer('clic'); },
   alea: async (changement) => {
     if (changement.graine === 'hasard') changement.graine = numeroAuHasard();
     Object.assign(alea, changement);
@@ -103,6 +108,7 @@ const interfaceJeu = new Interface({
     son.jouer('clic');
   },
   jouerAleatoire: () => commencer(genererCarte(alea.graine, alea.theme, alea.longueur)),
+  creerCarte: () => { son.jouer('clic'); editeurUi.ouvrir(); },
   jouerLabyrinthe: () => commencer('labyrinthe', true),
   autreLabyrinthe: () => { laby.vignette = null; afficherCartes(); son.jouer('clic'); },
   progression: () => progression,
@@ -120,12 +126,22 @@ const interfaceJeu = new Interface({
   },
   cibler: (m) => { if (partie) { cibler(partie, ui.selection, m); son.jouer('clic'); } },
   deplacer: () => { ui.deplacer = ui.deplacer === ui.selection ? null : ui.selection; son.jouer('clic'); },
+  talent: (talent) => { const r = partie && choisirTalent(partie, ui.selection, talent); son.jouer(r && r.ok ? 'clic' : 'erreur'); },
+  pouvoirTour: () => pouvoirDeTour(),
 });
 
 // Hall of fame (spec 018) : seul src/ui/hall.js parle au réseau.
 const hallUi = new HallUi({
   progression: () => progression,
   retenir: (changements) => { Object.assign(progression, changements); enregistrer(progression); },
+  son: (nom) => son.jouer(nom),
+});
+
+// Éditeur de cartes (spec 026, lot 9) : une carte créée se joue comme une carte aléatoire, jamais classée.
+const editeurUi = new EditeurUi({
+  progression: () => progression,
+  retenir: (q) => { progression = q; enregistrer(progression); },
+  jouer: (carte) => commencer(carte),
   son: (nom) => son.jouer(nom),
 });
 
@@ -158,7 +174,7 @@ function afficherCartes() {
     laby.graine = numeroAuHasard();
     vignetteLabyrinthe().then((v) => { laby.vignette = v; afficherCartes(); });
   }
-  interfaceJeu.listeCartes(CARTES, vignette, progression, mode, alea, laby);
+  interfaceJeu.listeCartes(CARTES, vignette, progression, mode, alea, laby, mutateurs);
   interfaceJeu.majVivaldi(progression.vivaldi);
 }
 
@@ -201,7 +217,7 @@ async function commencer(id, memeTerrain = false) {
   if (maze && !memeTerrain) laby.graine = numeroAuHasard();
   if (maze) { laby.vignette = null; mode = 'labyrinthe'; }
   const d = await decorsDe(maze ? 'prairie' : typeof id === 'object' ? id.id : id);
-  partie = nouvellePartie(id, progression.difficulte, { infini: !maze && typeof id !== 'object' && mode === 'infini' && progression.infiniOuvert, graine: laby.graine });
+  partie = nouvellePartie(id, progression.difficulte, { infini: !maze && typeof id !== 'object' && mode === 'infini' && progression.infiniOuvert, graine: laby.graine, mutateurs });
   vue.preparer(partie.carte, d);
   Object.assign(ui, { construction: null, fantome: null, selection: null, pouvoir: null, visee: null, verrou: null, aide: null });
   vitesse = 1; enPause = false; reste = 0; finMontree = false;
@@ -262,6 +278,9 @@ function bilanPartie(s) {
       enregistrer(progression);
       bilan.record = r.record;
     }
+  } else if (s.carte.def.dessinee) {
+    // Carte créée : ni étoiles, ni compteur, ni classement ; seul le record avec mutateurs (plus bas).
+    bilan.etoiles = etoilesPartie(s);
   } else if (s.carte.def.aleatoire) {
     if (s.fin === 'victoire') { progression = enregistrerAleatoire(progression, s.difficulte); enregistrer(progression); }
   } else if (s.infini) {
@@ -275,6 +294,12 @@ function bilanPartie(s) {
     enregistrer(progression);
     bilan.nouvelles = r.nouvelles.map((c) => CARTES[c].nom);
     bilan.infini = r.infini;
+  }
+  if (s.mutateurs.length && s.fin === 'victoire') {   // spec 026 : record de score avec mutateurs, sur l'appareil seulement
+    const r = enregistrerMutateurs(progression, idCarte, s.difficulte, scoreMutateurs(s));
+    progression = r.progression;
+    enregistrer(progression);
+    bilan.record = r.record;
   }
   return bilan;
 }
@@ -327,10 +352,10 @@ toile.addEventListener('pointermove', (e) => {
     ui.fantome = k;
     if (change && ui.construction === 'mur' && e.buttons === 1 && partie && caseLibre(partie, k.c, k.r) && partie.or >= LABYRINTHE.prixMur) poserMur(partie, k.c, k.r);
   }
-  if (ui.pouvoir) ui.visee = pointSous(e);
+  if (ui.pouvoir || ui.viseTour) ui.visee = pointSous(e);
 });
 toile.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { ui.fantome = null; ui.visee = null; ui.survol = null; } });
-toile.addEventListener('contextmenu', (e) => { e.preventDefault(); ui.construction = null; ui.selection = null; ui.pouvoir = null; ui.visee = null; ui.verrou = null; });
+toile.addEventListener('contextmenu', (e) => { e.preventDefault(); ui.viseTour = null; ui.construction = null; ui.selection = null; ui.pouvoir = null; ui.visee = null; ui.verrou = null; });
 toile.addEventListener('pointerdown', (e) => {
   son.reveiller();
   if (mobile.actif && e.pointerType !== 'mouse') return;   // au doigt sur téléphone : gestes du mode mobile
@@ -375,6 +400,26 @@ function retirer(c, r) {
   return true;
 }
 
+/** Pouvoir actif de la tour choisie (bouton de la fiche ou touche A) : direct, ou en attente d'un point pour la Salve et le Carreau royal. */
+function pouvoirDeTour(point = null) {
+  const t = partie && partie.tours.find((x) => x.id === ui.selection);
+  const d = t && POUVOIRS_TOUR[t.sorte];
+  if (!d) return;
+  if (d.cible && !point) {
+    if (t.niveau < 2 || t.pouvoirT > 0) { son.jouer('erreur'); return; }
+    ui.viseTour = ui.viseTour === t.id ? null : t.id;
+    son.jouer('clic');
+    return;
+  }
+  const r = point ? activer(partie, t.id, point.x, point.y) : activer(partie, t.id);
+  if (r.ok) { ui.viseTour = null; ui.visee = null; son.jouer('clic'); }
+  else {
+    son.jouer('erreur');
+    const msg = { portee: 'Hors de portée', cible: 'Aucune cible', recharge: 'En recharge', niveau: 'Niveau 3 requis', hs: 'Hors service' }[r.raison];
+    if (msg) vue.texte(t.x, t.y - 30, msg, '#ff8a7a');
+  }
+}
+
 /** Un clic ou un toucher sur la carte. */
 function toucher(e) {
   if (!partie) return;
@@ -388,6 +433,8 @@ function toucher(e) {
     lancerPouvoir(v);
     return;
   }
+  if (ui.viseTour && ui.viseTour === ui.selection) { pouvoirDeTour(pointSous(e)); return; }
+  ui.viseTour = null;
   if (ui.deplacer && ui.deplacer === ui.selection) {   // Garnison : « Déplacer les soldats », puis une case du chemin
     const res = deplacerSoldats(partie, ui.deplacer, c, r);
     if (res.ok) { ui.deplacer = null; son.jouer('clic'); }
@@ -450,7 +497,8 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === 'f' || e.key === 'F') changerVitesse();
   else if (e.key === 'v' || e.key === 'V') basculerBarres();
   else if (e.key === 'c' || e.key === 'C') { ui.classement = !ui.classement; son.jouer('clic'); }
-  else if (e.key === 'Escape') { ui.deplacer = null; ui.construction = null; ui.selection = null; ui.fantome = null; ui.pouvoir = null; ui.visee = null; ui.verrou = null; }
+  else if ((e.key === 'a' || e.key === 'A') && ui.selection) pouvoirDeTour();
+  else if (e.key === 'Escape') { ui.viseTour = null; ui.deplacer = null; ui.construction = null; ui.selection = null; ui.fantome = null; ui.pouvoir = null; ui.visee = null; ui.verrou = null; }
 });
 window.addEventListener('pointerdown', () => son.reveiller(), { once: true });
 document.addEventListener('visibilitychange', () => {

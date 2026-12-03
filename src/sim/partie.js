@@ -1,20 +1,24 @@
 // Déroulement d'une partie : vagues, déplacements, tirs, or et vies. Aucune dépendance au navigateur.
 // L'affichage et le son lisent l'état et vident `etat.evenements` ; ils ne le modifient jamais directement :
 // toute action du joueur passe par les commandes exportées (poser, ameliorer, vendre, cibler, appelerVague).
-import { T, DT, COMPTE_VAGUE, BONUS_AVANCE, REVENTE, ECART_GROUPES, COMPENSATION_OR, PRIME_TOUR } from './const.js';
+import { T, W, H, DT, COMPTE_VAGUE, BONUS_AVANCE, REVENTE, ECART_GROUPES, COMPENSATION_OR, PRIME_TOUR, SOIN_GARNISON } from './const.js';
 import { CARTES } from '../data/cartes.js';
 import { TOURS, CIBLAGES, statsTour, prixDirect } from '../data/tours.js';
 import { ENNEMIS, multPV, VOIENT_INVISIBLE } from '../data/ennemis.js';
 import { POUVOIRS } from '../data/pouvoirs.js';
+import { TALENTS, POUVOIRS_TOUR, SEUILS_TALENTS, XP_BOSS, VETERANCE } from '../data/talents.js';
+import { appliquerTalents, pointsLibres, etoiles } from './talents.js';
 import { DIFFICULTES, estPrestige } from '../data/difficultes.js';
 import { genererVague } from '../data/vagues.js';
 import { LABYRINTHE } from '../data/labyrinthe.js';
+import { MUTATEURS, filtrerMutateurs, bonusMutateurs } from '../data/mutateurs.js';
 import { construireCarte, positionSur, centre, LIBRE, CHEMIN } from './carte.js';
 import { genererLabyrinthe, carteLabyrinthe, majChemin, cheminLabyrinthe, passageAPied, trajetDeChemin, zoneMonstre, zoneTour, cle } from './labyrinthe.js';
 
 /**
  * `options.infini` : mode infini (vagues générées sans fin, score = vagues terminées).
  * `idCarte === 'labyrinthe'` : mode labyrinthe (spec 016), terrain tiré de `options.graine`.
+ * `options.mutateurs` : noms de src/data/mutateurs.js (spec 026, lot 5) ; ignorés en labyrinthe et en mode infini.
  */
 export function nouvellePartie(idCarte = 'prairie', difficulte = 'normal', options = {}) {
   // Une carte de la campagne par son nom, ou une carte aléatoire déjà décrite (src/sim/generateur.js).
@@ -49,9 +53,29 @@ export function nouvellePartie(idCarte = 'prairie', difficulte = 'normal', optio
     prochainId: 1,
     evenements: [],
   };
+  appliquerMutateurs(s, maze || s.infini ? [] : filtrerMutateurs(options.mutateurs), def, diff);
   if (maze) recalculerChemin(s);
   return s;
 }
+
+/** Les effets passent par des multiplicateurs de la partie (`multVitesse`, `multPortee`, `multGain`…). */
+function appliquerMutateurs(s, liste, def, diff) {
+  Object.assign(s, { mutateurs: liste, multPortee: 1, multBonus: 1, budgetFixe: false, bossTous: 0 });
+  let or = 1, depart = 1;
+  for (const nom of liste) {
+    const m = MUTATEURS[nom];
+    if (m.vitesse) s.multVitesse *= m.vitesse;
+    if (m.portee) s.multPortee *= m.portee;
+    if (m.bossTous) s.bossTous = m.bossTous;
+    if (m.or) { or *= m.or; s.multGain *= m.or; s.multBonus *= m.or; }
+    if (m.vies) { s.vies *= m.vies; s.viesDepart *= m.vies; }
+    if (m.orDepart) { depart *= m.orDepart; s.budgetFixe = true; }
+  }
+  if (liste.length) s.or = Math.round(def.orDepart * diff.or * or * depart);
+}
+
+/** Score d'une partie gagnée avec mutateurs : vies restantes × (100 + somme des bonus) / 100, arrondi ; 0 sinon. */
+export const scoreMutateurs = (s) => (s.fin === 'victoire' && s.mutateurs.length ? Math.round((s.vies * (100 + bonusMutateurs(s.mutateurs))) / 100) : 0);
 
 const ev = (s, type, donnees = {}) => s.evenements.push({ type, ...donnees });
 
@@ -312,6 +336,7 @@ export function vendre(s, id) {
   if (s.labyrinthe && !enVague(s)) appliquerPrevus(s);
   const i = s.tours.findIndex((x) => x.id === id);
   if (i < 0 || s.fin) return { ok: false, raison: 'impossible' };
+  if (s.mutateurs.includes('sansRevente')) return { ok: false, raison: 'mutateur' };
   const t = s.tours[i];
   const gain = prixRevente(t);
   if (s.labyrinthe && enVague(s)) {
@@ -340,7 +365,7 @@ export function cibler(s, id, mode) {
 export const peutAppeler = (s) => !s.fin && !s.lancement && s.vague < s.nbVagues && (!s.labyrinthe || s.ennemis.length === 0);
 
 /** Bonus d'or si l'on appelle la vague suivante maintenant. */
-export const bonusAppel = (s) => (s.compte !== null ? Math.ceil(s.compte) * BONUS_AVANCE : 0);
+export const bonusAppel = (s) => (s.compte !== null && !s.budgetFixe ? Math.floor(Math.ceil(s.compte) * BONUS_AVANCE * s.multBonus) : 0);
 
 export function appelerVague(s) {
   if (!peutAppeler(s)) return { ok: false };
@@ -368,7 +393,11 @@ const effectifDe = (s, sorte, nombre) => (s.multNombre > 1 && !ENNEMIS[sorte].bo
 /** Groupes de la vague n : ceux de la carte, ou tirés au hasard (à graine) en mode infini. */
 function vagueN(s, n) {
   if (s.labyrinthe) return genererVague(s.carte.def.graine, n, LABYRINTHE.tailleVagues);
-  return s.infini ? genererVague(s.carte.def.graine, n) : s.carte.def.vagues[n - 1];
+  if (s.infini) return genererVague(s.carte.def.graine, n);
+  const v = s.carte.def.vagues[n - 1];
+  if (!v || !s.bossTous || n % s.bossTous) return v;
+  const milieu = Math.floor(v.length / 2);   // mutateur : un Ogre en plus, au milieu de la vague
+  return [...v.slice(0, milieu), ['ogre', 1, 2], ...v.slice(milieu)];
 }
 
 /** Score du mode infini : nombre de vagues entièrement repoussées (lancées, et plus aucun de leurs ennemis). */
@@ -404,6 +433,10 @@ export function avancer(s, dt = DT) {
 
 /** Brûlures, tirs et projectiles, sans déplacement des ennemis (utilisé seul par les tests des tours). */
 export function combattre(s, dt = DT) {
+  for (const t of s.tours) {   // recharge du pouvoir et fin de la Rafale
+    if (t.pouvoirT > 0) t.pouvoirT = Math.max(0, t.pouvoirT - dt);
+    if (t.rafale > 0) t.rafale -= dt;
+  }
   bruler(s, dt);
   intoxiquer(s, dt);
   tirer(s, dt);
@@ -638,10 +671,12 @@ function pouvoirsJoueur(s, dt) {
     const tourG = g.tour ? s.tours.find((x) => x.id === g.tour) : null;
     if (bloques.length && soldats > 0) { g.coup = 0.2; blesser(s, bloques[0], g.dpsS * soldats * dt, 'physique', tourG, 0, true); }
     else if (g.coup > 0) g.coup -= dt;
+    // Garnison hors combat : les soldats encore debout se soignent ; un soldat tombé ne revient qu'avec un nouveau groupe.
+    if (g.tour && !bloques.length && g.pv > 0) g.pv = Math.min(g.pvMax, Math.ceil(g.pv / g.pvS - 1e-9) * g.pvS, g.pv + SOIN_GARNISON * g.pvMax * dt);
     if (g.t <= 0 || g.pv <= 0) {
       s.renforts.splice(i, 1);
       for (const e of s.ennemis) if (e.bloque === g.id) e.bloque = null;
-      if (tourG) tourG.relais = statsTour(tourG).garnison.retour;   // Garnison : un nouveau groupe arrive plus tard
+      if (tourG) tourG.relais = statsEffectives(s, tourG).garnison.retour;   // Garnison : un nouveau groupe arrive plus tard
       ev(s, 'finRenforts', { x: g.x, y: g.y, tombes: g.pv <= 0 });
     }
   }
@@ -707,14 +742,15 @@ function garnisons(s, dt) {
   }
   for (const t of s.tours) {
     if (t.sorte !== 'garnison' || t.aRetirer) continue;
-    const n = statsTour(t).garnison;
+    const n = statsEffectives(s, t).garnison;
     let g = s.renforts.find((x) => x.tour === t.id);
     if (!g) {
       if (t.relais > 0) { t.relais -= dt; continue; }
       g = { id: s.prochainId++, tour: t.id, x: t.x, y: t.y, ds: {}, pv: n.soldats * n.pv, pvMax: n.soldats * n.pv, t: Infinity, coup: 0 };
       if (!poster(s, t, g)) continue;
       s.renforts.push(g);
-      ev(s, 'renforts', { x: g.x, y: g.y });
+      ev(s, 'garnison', { x: g.x, y: g.y, releve: t.relais !== undefined });   // relève : après la chute du groupe précédent
+      delete t.relais;
     }
     const max = n.soldats * n.pv;
     if (max !== g.pvMax) { g.pv += max - g.pvMax; g.pvMax = max; }   // amélioration : les soldats gagnent les PV en plus
@@ -733,7 +769,7 @@ export function deplacerSoldats(s, id, c, r) {
   if (!a) return { ok: false, raison: 'place' };
   t.poste = { x: a.pos.x, y: a.pos.y };
   const g = s.renforts.find((x) => x.tour === t.id);
-  if (g) { poster(s, t, g); ev(s, 'renforts', { x: g.x, y: g.y }); }
+  if (g) { poster(s, t, g); ev(s, 'garnison', { x: g.x, y: g.y, releve: false }); }
   return { ok: true };
 }
 
@@ -745,7 +781,9 @@ export const magePres = (s, t) => s.tours.some((m) => m.sorte === 'mage' && Math
 
 /** Caractéristiques d'une tour, avec l'effet de la zone sur laquelle elle est construite (labyrinthe). */
 export function statsEffectives(s, t) {
-  const n = statsTour(t);
+  let n = appliquerTalents(statsTour(t), t);   // étoiles et talents (spec 026, lot 4)
+  // Brouillard : tout ce qui se mesure en portée ; le rayon de déplacement des soldats d'une Garnison reste entier.
+  if (s.multPortee !== 1 && n.portee && !n.garnison) n = { ...n, portee: n.portee * s.multPortee };
   const z = s.labyrinthe ? zoneTour(s.carte, t) : null;
   const enchante = t.sorte === 'archers' && magePres(s, t);   // Flèches enchantées (spec 026)
   if (!z && !enchante) return n;
@@ -766,7 +804,7 @@ export function statsEffectives(s, t) {
 export function reveleParPhare(s, e) {
   for (const p of s.tours) {
     if (p.sorte !== 'phare' || p.hs > 0) continue;
-    if (Math.hypot(p.x - e.x, p.y - e.y) <= statsTour(p).portee) return true;
+    if (Math.hypot(p.x - e.x, p.y - e.y) <= statsTour(p).portee * s.multPortee) return true;
   }
   return false;
 }
@@ -777,7 +815,7 @@ function signal(s, e) {
   for (const p of s.tours) {
     if (p.sorte !== 'phare' || p.niveau !== 2 || p.variante !== 'b' || p.hs > 0) continue;
     const n = statsTour(p);
-    if (Math.hypot(p.x - e.x, p.y - e.y) <= n.portee) part = Math.max(part, n.signal);
+    if (Math.hypot(p.x - e.x, p.y - e.y) <= n.portee * s.multPortee) part = Math.max(part, n.signal);
   }
   return part;
 }
@@ -808,11 +846,81 @@ export function choisirCible(s, t) {
 
 const VITESSE_PROJ = { archers: 520, canon: 300, givre: 420, mage: 360, baliste: 650, poison: 320 };
 
+/** Projectile d'une tour vers (tx, ty) ; `cible` = id de l'ennemi suivi (-1 : point fixe, pour la Salve). */
+function nouveauProjectile(t, n, x, y, degats, cible, tx, ty) {
+  return {
+    sorte: t.sorte, variante: t.variante, x, y, x0: x, y0: y, cible, tx, ty,
+    vitesse: n.brulure && n.zone ? 400 : VITESSE_PROJ[t.sorte], degats, degat: n.degat,
+    zone: n.zone || 0, ralenti: n.ralenti || 0, duree: n.duree || 0, gel: n.gel || 0, brulure: n.brulure || null,
+    perce: n.perce || 0, rebond: n.rebond || null, transperce: n.transperce || 0, volants: n.volants, tour: t.id,
+    gelBoss: n.gelBoss || 0, gelZone: n.gelZone || 0, second: n.second || 0, execute: n.execute || 0, poison: n.poison || null,
+    parcours: 0, total: Math.hypot(tx - x, ty - y) || 1,
+  };
+}
+
+/**
+ * Pouvoir actif d'une tour de niveau 3 ou plus (spec 026, lot 4) : (x, y) = point choisi pour la Salve (dans la portée)
+ * et le Carreau royal (n'importe où). Refus : 'impossible', 'niveau', 'recharge', 'hs', 'cible' (rien à viser), 'portee'.
+ */
+export function activer(s, id, x, y) {
+  const t = s.tours.find((q) => q.id === id);
+  const p = t && POUVOIRS_TOUR[t.sorte];
+  if (!t || !p || s.fin || t.aRetirer) return { ok: false, raison: 'impossible' };
+  if (t.niveau < 2) return { ok: false, raison: 'niveau' };
+  if (t.hs > 0) return { ok: false, raison: 'hs' };
+  if (t.pouvoirT > 0) return { ok: false, raison: 'recharge' };
+  const n = statsEffectives(s, t);
+  const dans = (e) => !(e.vol && !n.volants) && Math.hypot(e.x - t.x, e.y - t.y) <= n.portee;
+  const depart = { x: t.x, y: t.y - T * 0.55 };
+  if (p.cible && !Number.isFinite(x + y)) return { ok: false, raison: 'cible' };
+  if (p.cible === 'portee' && Math.hypot(x - t.x, y - t.y) > n.portee) return { ok: false, raison: 'portee' };
+  switch (t.sorte) {
+    case 'archers': t.rafale = p.duree; break;
+    case 'canon':
+      for (let k = 0; k < p.obus; k++) {
+        const a = (k / p.obus) * Math.PI * 2, tx = x + Math.cos(a) * 22, ty = y + Math.sin(a) * 22;
+        s.projectiles.push(nouveauProjectile(t, n, depart.x, depart.y, n.degats, -1, tx, ty));
+      }
+      break;
+    case 'givre': for (const e of [...s.ennemis]) if (dans(e)) geler(e, p.duree); break;
+    case 'mage': {
+      for (const e of [...s.ennemis]) if (dans(e)) blesser(s, e, n.degats * p.facteur, n.degat, t);
+      break;
+    }
+    case 'baliste': {
+      const dx = x - t.x, dy = y - t.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
+      const bord = Math.min(ux > 0 ? (W - t.x) / ux : ux < 0 ? -t.x / ux : Infinity, uy > 0 ? (H - t.y) / uy : uy < 0 ? -t.y / uy : Infinity);
+      for (const e of [...s.ennemis]) {
+        if (e.vol && !n.volants) continue;
+        const vx = e.x - t.x, vy = e.y - t.y, le = vx * ux + vy * uy, travers = Math.abs(vx * uy - vy * ux);
+        if (le > 0 && le <= bord && travers <= 16) blesser(s, e, n.degats * p.facteur, n.degat, t, n.perce || 0);
+      }
+      t.angle = Math.atan2(dy, dx);
+      ev(s, 'carreauRoyal', { x: t.x, y: t.y, x2: t.x + ux * bord, y2: t.y + uy * bord });
+      break;
+    }
+    case 'tempete': {
+      let cible = null;
+      for (const e of s.ennemis) if (dans(e) && (!cible || e.pv > cible.pv)) cible = e;
+      if (!cible) return { ok: false, raison: 'cible' };
+      t.angle = Math.atan2(cible.y - t.y, cible.x - t.x);
+      ev(s, 'eclair', { points: [{ x: t.x, y: t.y - T * 0.6 }, { x: cible.x, y: cible.y - (cible.vol ? 26 : 8) }], sorte: 'tempete' });
+      blesser(s, cible, n.degats * p.facteur, n.degat, t);
+      break;
+    }
+    default: return { ok: false, raison: 'impossible' };
+  }
+  t.pouvoirT = p.recharge;
+  t.tir = 0.3;
+  ev(s, 'pouvoirTour', { tour: t.id, sorte: t.sorte, x: t.x, y: t.y, rayon: n.portee, pouvoir: p.nom });
+  return { ok: true };
+}
+
 function tirer(s, dt) {
   for (const t of s.tours) {
     if (t.hs > 0) { t.hs -= dt; continue; }   // hors service (Sapeur)
     if (statsTour(t).passif || t.sorte === 'phare') continue;   // le Phare, la Garnison et la Tour d'or n'attaquent pas
-    t.recharge -= dt;
+    t.recharge -= t.rafale > 0 ? dt * POUVOIRS_TOUR.archers.facteur : dt;   // Rafale
     if (t.tir > 0) t.tir -= dt;
     if (t.recharge > 0) continue;
     const n = statsEffectives(s, t);
@@ -830,14 +938,7 @@ function tirer(s, dt) {
     for (let k = 0; k < salve; k++) {
       const dec = (k - (salve - 1) / 2) * 7;          // carreaux d'une salve légèrement décalés
       const x = depart.x + Math.sin(t.angle) * dec, y = depart.y - Math.cos(t.angle) * dec;
-      s.projectiles.push({
-        sorte: t.sorte, variante: t.variante, x, y, x0: x, y0: y, cible: cible.id, tx: cible.x, ty: cible.y,
-        vitesse: n.brulure && n.zone ? 400 : VITESSE_PROJ[t.sorte], degats, degat: n.degat,
-        zone: n.zone || 0, ralenti: n.ralenti || 0, duree: n.duree || 0, gel: n.gel || 0, brulure: n.brulure || null,
-        perce: n.perce || 0, rebond: n.rebond || null, transperce: n.transperce || 0, volants: n.volants, tour: t.id,
-        gelBoss: n.gelBoss || 0, gelZone: n.gelZone || 0, second: n.second || 0, execute: n.execute || 0, poison: n.poison || null,
-        parcours: 0, total: Math.hypot(cible.x - x, cible.y - y) || 1,
-      });
+      s.projectiles.push(nouveauProjectile(t, n, x, y, degats, cible.id, cible.x, cible.y));
     }
     ev(s, 'tir', { sorte: t.sorte, variante: t.variante, x: t.x, y: t.y });
   }
@@ -1056,23 +1157,42 @@ export function blesser(s, e, degats, type, tour, perce = 0, continu = false) {
   const gain = orCompense(s, ENNEMIS[e.sorte].or);
   s.or += gain; s.orGagne += gain; s.orVague[e.vague] = (s.orVague[e.vague] || 0) + gain;
   s.abattus++;
-  if (tour) tour.abattus++;
+  if (tour) { tour.abattus++; gagnerXp(s, tour, e); }
   noterTue(s, e);
   ev(s, 'mort', { id: e.id, sorte: e.sorte, x: e.x, y: e.y, dx: e.dx, dy: e.dy, or: gain, vol: e.vol, boss: !!ENNEMIS[e.sorte].boss });
   const div = ENNEMIS[e.sorte].division;
   if (div) for (let k = 0; k < div.nombre; k++) apparaitre(s, div.sorte, e.vague, Math.max(0, e.d + (k - (div.nombre - 1) / 2) * 14), e.route);
 }
 
+/** Expérience d'une tour : un ennemi tué = 1, un boss = 10. Un point de talent attend à 20 puis 60 (spec 026, lot 4). */
+function gagnerXp(s, tour, e) {
+  const avant = tour.xp || 0;
+  tour.xp = avant + (ENNEMIS[e.sorte].boss ? XP_BOSS : 1);
+  if (TALENTS[tour.sorte] && SEUILS_TALENTS.some((v) => avant < v && tour.xp >= v)) ev(s, 'point', { tour: tour.id, x: tour.x, y: tour.y });
+}
+
+/** Choisit un talent avec un point libre (gardé à l'amélioration, perdu à la vente). */
+export function choisirTalent(s, id, talent) {
+  const t = s.tours.find((x) => x.id === id);
+  if (!t || s.fin || t.aRetirer || !(TALENTS[t.sorte] || []).some((x) => x.id === talent)) return { ok: false, raison: 'impossible' };
+  if ((t.talents || []).includes(talent)) return { ok: false, raison: 'deja' };
+  if (pointsLibres(t) <= 0) return { ok: false, raison: 'point' };
+  (t.talents ??= []).push(talent);
+  ev(s, 'talent', { tour: t.id, x: t.x, y: t.y, talent });
+  return { ok: true };
+}
+
 /** Comptoir (Tour d'or, spec 026) : chaque ennemi tué à portée de la tour compte pour le prochain versement. */
 function noterTue(s, e) {
   for (const t of s.tours) {
     if (t.sorte !== 'tresor' || t.niveau < 2 || t.variante !== 'b') continue;
-    if (Math.hypot(t.x - e.x, t.y - e.y) <= statsTour(t).revenu.rayon) t.tues = (t.tues || 0) + 1;
+    if (Math.hypot(t.x - e.x, t.y - e.y) <= statsTour(t).revenu.rayon * s.multPortee) t.tues = (t.tues || 0) + 1;
   }
 }
 
 /** Or versé par une Tour d'or à la fin d'une vague (entier). */
 export function revenuTresor(s, t) {
+  if (s.budgetFixe) return 0;
   const r = statsTour(t).revenu;
   let or = r.base;
   if (r.part) or += Math.floor(s.or * r.part);
@@ -1094,7 +1214,7 @@ function metAterre(s, e, tour) {
   const gain = orCompense(s, Math.ceil(d.or * LABYRINTHE.partOr));
   s.or += gain; s.orGagne += gain; s.orVague[e.vague] = (s.orVague[e.vague] || 0) + gain;
   s.abattus++;
-  if (tour) tour.abattus++;
+  if (tour) { tour.abattus++; gagnerXp(s, tour, e); }
   noterTue(s, e);
   s.vies++;
   ev(s, 'aTerre', { id: e.id, sorte: e.sorte, x: e.x, y: e.y, or: gain, vol: e.vol, boss: !!d.boss });
@@ -1103,6 +1223,7 @@ function metAterre(s, e, tour) {
 
 /** Or des monstres et bonus de fin de vague, × 0,8 : compense la prime de la meilleure tour (0,8 × 1,25 = 1). Les restes s'additionnent. */
 function orCompense(s, base) {
+  if (s.budgetFixe) return 0;   // Budget fixe : plus aucun revenu (la prime, calculée sur ces gains, tombe à zéro)
   const total = base * COMPENSATION_OR * s.multGain + s.resteOr;   // `multGain` : or des monstres et bonus de fin, plus généreux en prestige (spec 023)
   const gain = Math.floor(total + 1e-9);
   s.resteOr = total - gain;
@@ -1140,6 +1261,7 @@ function bilanVagues(s) {
     if (meilleure) {
       const prime = Math.ceil(((s.orVague[v] || 0) + bonus) * PRIME_TOUR);
       meilleure.couronnes++;
+      if (meilleure.couronnes % VETERANCE.couronnes === 0 && etoiles(meilleure) * VETERANCE.couronnes === meilleure.couronnes) ev(s, 'etoile', { tour: meilleure.id, x: meilleure.x, y: meilleure.y, etoiles: etoiles(meilleure) });
       s.or += prime; s.orGagne += prime;
       ev(s, 'tourDeLaVague', { tour: meilleure.id, sorte: meilleure.sorte, niveau: meilleure.niveau, nom: nomTour(meilleure), x: meilleure.x, y: meilleure.y, vague: v, or: prime });
     }

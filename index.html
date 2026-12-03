@@ -94,6 +94,10 @@
     <label class="case-enfant"><input type="checkbox" id="case-enfant"> Je suis un enfant (moins de 15 ans)<small>Tes résultats iront dans le classement des enfants. Tu choisis ton pseudo, sans vrai prénom ni nom.</small></label>
     <div id="choix-mode" class="difficultes" role="group" aria-label="Mode de jeu" hidden></div>
     <div id="choix-difficulte" class="difficultes" role="group" aria-label="Difficulté"></div>
+    <div id="bloc-mutateurs" class="mutateurs" hidden>
+      <button id="b-mutateurs" class="petit" aria-expanded="false" aria-controls="liste-mutateurs">Mutateurs</button>
+      <div id="liste-mutateurs" hidden></div>
+    </div>
     <div id="liste-cartes" class="cartes"></div>
     <div class="rangee">
       <button id="b-retour" class="petit">Retour</button>
@@ -152,6 +156,30 @@
     <p id="hall-note" class="alea-note" aria-live="polite"></p>
     <ol id="hall-liste" class="hall-liste"></ol>
     <div class="rangee"><button id="b-fermer-hall" class="petit">Fermer</button></div>
+  </div>
+</div>
+
+<div id="editeur" class="voile" hidden>
+  <div class="carton large editeur">
+    <h2>Créer une carte</h2>
+    <p id="ed-message" class="alea-note" aria-live="polite"></p>
+    <canvas id="editeur-toile" width="960" height="640" aria-label="Grille de la carte à dessiner"></canvas>
+    <div class="rangee">
+      <button id="b-ed-reculer" class="petit">Effacer la dernière case</button>
+      <button id="b-ed-vider" class="petit">Tout effacer</button>
+    </div>
+    <p id="ed-longueur" class="alea-note"></p>
+    <div id="ed-themes" class="difficultes" role="group" aria-label="Décor"></div>
+    <div id="ed-vagues" class="difficultes" role="group" aria-label="Nombre de vagues"></div>
+    <div class="etiquette">Code de cette carte</div>
+    <div class="alea-numero"><input id="ed-code" readonly placeholder="Terminez la carte pour avoir son code" aria-label="Code de cette carte"><button id="b-ed-copier" class="petit">Copier</button></div>
+    <div class="etiquette">Lire un code</div>
+    <div class="alea-numero"><input id="ed-code-autre" placeholder="TDM1-…" autocomplete="off" spellcheck="false" aria-label="Code d’une carte"><button id="b-ed-lire" class="petit">Lire un code</button></div>
+    <div id="ed-recentes" class="ed-recentes"></div>
+    <div class="rangee">
+      <button id="b-ed-jouer" class="grand">Jouer cette carte</button>
+      <button id="b-ed-fermer" class="petit">Fermer</button>
+    </div>
   </div>
 </div>
 

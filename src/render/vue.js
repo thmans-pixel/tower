@@ -13,6 +13,8 @@ import { poseTour, boutArme, DUREES } from './tours-effets.js';
 import { Ambiance } from './ambiance.js';
 import * as Laby from './labyrinthe.js';
 import { statsEffectives, trajetPrevu, enVague, magePres, reveleParPhare } from '../sim/partie.js';
+import { POUVOIRS_TOUR } from '../data/talents.js';
+import { etoiles, pointsLibres } from '../sim/talents.js';
 import { ZONES, LABYRINTHE } from '../data/labyrinthe.js';
 
 const TAILLE_MONSTRES = 1.25;   // spec 013 : monstres affichés plus gros (la logique ne change pas)
@@ -213,6 +215,14 @@ export class Vue {
         case 'fracas':
           this.eclater(e.x, e.y - 6, '#bfe9ff', 10); this.texte(e.x, e.y - 30, 'Fracas !', '#bfe9ff');
           break;
+        case 'pouvoirTour':
+          this.anneaux.push({ x: e.x, y: e.y, r: 6, max: e.rayon, vie: 0.5, t: 0, col: '242,193,78' });
+          this.eclater(e.x, e.y - 20, '#f2c14e', 10); this.texte(e.x, e.y - 40, e.pouvoir + ' !', '#f2c14e');
+          break;
+        case 'carreauRoyal': this.eclairs.push({ points: [{ x: e.x, y: e.y - 20 }, { x: e.x2, y: e.y2 - 8 }], t: 0, vie: 0.3, col: '#f2c14e', droit: true }); break;
+        case 'etoile': this.eclater(e.x, e.y - 30, '#fff1a8', 10); this.texte(e.x, e.y - 44, '★'.repeat(e.etoiles), '#fff1a8'); break;
+        case 'point': this.texte(e.x, e.y - 44, 'Talent !', '#9be37a'); this.eclater(e.x, e.y - 30, '#9be37a', 6); break;
+        case 'talent': this.eclater(e.x, e.y - 30, '#9be37a', 8); break;
         case 'surcharge':
           this.anneaux.push({ x: e.x, y: e.y, r: 4, max: e.rayon, vie: 0.35, t: 0, col: '200,140,255' });
           this.eclater(e.x, e.y - 6, '#d9a8ff', 10); this.texte(e.x, e.y - 30, 'Surcharge !', '#d9a8ff');
@@ -230,6 +240,7 @@ export class Vue {
           this.eclater(e.x, e.y, '#ff6a2b', 14); this.eclater(e.x, e.y, '#6b4423', 8); this.secousse = 0.25;
           break;
         case 'renforts': this.eclater(e.x, e.y + 6, '#c9a46a', 12); this.texte(e.x, e.y - 34, 'Renforts !', '#8fc0ff'); break;
+        case 'garnison': this.eclater(e.x, e.y + 6, '#c9a46a', 12); if (e.releve) this.texte(e.x, e.y - 34, 'Relève !', '#8fc0ff'); break;
         case 'ecrases': this.eclater(e.x, e.y, '#3a6fc4', 12); this.texte(e.x, e.y - 30, 'Écrasés !', '#ff8a7a'); break;
         case 'finRenforts': if (!e.tombes) this.eclater(e.x, e.y, '#8fc0ff', 6); break;
         case 'pose': this.animTours.set(e.tour, { genre: 'pose', t: 0 }); break;
@@ -268,14 +279,14 @@ export class Vue {
           this.anneaux.push({ x: e.x, y: e.y, r: 4, max: 36, vie: 0.6, t: 0, col: '160,160,170' }, { x: e.x2, y: e.y2, r: 4, max: 36, vie: 0.6, t: 0, col: '160,160,170' });
           break;
         case 'tourDeLaVague':
-          this.bandeau = { texte: 'Tour de la vague : ' + e.nom, sous: '+' + e.or + ' or · vague ' + e.vague + ' terminée', t: 0, vie: 2.4 };
+          this.bandeau = { texte: 'Tour de la vague : ' + e.nom, sous: (e.or ? '+' + e.or + ' or · ' : '') + 'vague ' + e.vague + ' terminée', t: 0, vie: 2.4 };
           this.couronnes.push({ x: e.x, y: e.y, t: 0, vie: 4 });
-          this.texte(e.x, e.y - 36, '+' + e.or, '#f2c14e');
+          if (e.or) this.texte(e.x, e.y - 36, '+' + e.or, '#f2c14e');
           break;
         case 'revenuTresor':
           this.texte(e.x, e.y - 40, '+' + e.or + ' or', '#f2c14e'); this.eclater(e.x, e.y - 30, '#f2c14e', 8); this.eclater(e.x, e.y - 30, '#fff1a8', 4);
           break;
-        case 'finVague': this.bandeau = { texte: 'Vague ' + e.vague + ' terminée', sous: '+' + e.or + ' or', t: 0, vie: 1.8 }; break;
+        case 'finVague': this.bandeau = { texte: 'Vague ' + e.vague + ' terminée', sous: e.or ? '+' + e.or + ' or' : '', t: 0, vie: 1.8 }; break;
         case 'bonusAppel': this.texte(W - 120, H - 30, '+' + e.or + ' or', '#f2c14e'); break;
         default:
       }
@@ -305,9 +316,10 @@ export class Vue {
       for (let i = 0; i < 14; i++) this.eclats.push({ x: e.x, y: e.y - 24, vx: (Math.random() - 0.5) * 260, vy: -120 - Math.random() * 160, vie: 0.9 + Math.random() * 0.4, t: 0, col: i % 2 ? '#5b4a3a' : col, s: 4 + (i % 3) * 2 });
       this.anneaux.push({ x: e.x, y: e.y, r: 8, max: 110, vie: 0.6, t: 0, col: '255,190,80' });
       this.secousse = 0.8;
-      this.bandeau = { texte: 'L’Ogre chef de guerre est vaincu !', sous: '+' + e.or + ' or', t: 0, vie: 2.4 };
+      this.bandeau = { texte: 'L’Ogre chef de guerre est vaincu !', sous: e.or ? '+' + e.or + ' or' : '', t: 0, vie: 2.4 };
     } else this.eclater(e.x, e.y - (e.vol ? 18 : 8), col, 5);
     // Pièce d'or vers le compteur (au plus 25 à la fois ; sinon le compteur pulse directement).
+    if (!e.or) return;   // Budget fixe : rien à encaisser
     if (this.pieces.length < 25 && this.cibleOr) this.pieces.push({ x0: e.x, y0: e.y - 16, t: 0, vie: 0.55 + Math.random() * 0.15 });
     else this.surPiece?.();
   }
@@ -383,6 +395,12 @@ export class Vue {
     const sel = ui.selection && s.tours.find((t) => t.id === ui.selection);
     if (sel) this.portee(sel.x, sel.y, statsEffectives(s, sel).portee, true);
     if (sel && (sel.sorte === 'archers' || sel.sorte === 'mage')) this.liensEnchantes(s, sel);
+    if (sel && ui.viseTour === sel.id && ui.visee) {   // Salve, Carreau royal : on choisit le point
+      const v = ui.visee, p = POUVOIRS_TOUR[sel.sorte];
+      g.strokeStyle = 'rgba(242,193,78,.8)'; g.lineWidth = 2; g.setLineDash([6, 5]);
+      g.beginPath(); g.moveTo(sel.x, sel.y - 20); g.lineTo(v.x, v.y); g.stroke(); g.setLineDash([]);
+      if (p.cible === 'portee') this.portee(v.x, v.y, 30, Math.hypot(v.x - sel.x, v.y - sel.y) <= statsEffectives(s, sel).portee);
+    }
     let fantome = null;
     const unMur = ui.construction === 'mur';
     if (ui.construction && ui.fantome) {
@@ -392,7 +410,7 @@ export class Vue {
       fantome = { c, r, ok, raison };
       if (!unMur) {
         const z = s.labyrinthe && s.carte.zoneEn(c, r);
-        this.portee(c * T + T / 2, r * T + T / 2, TOURS[ui.construction].niveaux[0].portee * ((z && ZONES[z.sorte].portee) || 1), ok);
+        this.portee(c * T + T / 2, r * T + T / 2, TOURS[ui.construction].niveaux[0].portee * (TOURS[ui.construction].niveaux[0].garnison ? 1 : s.multPortee) * ((z && ZONES[z.sorte].portee) || 1), ok);
       }
     }
     if (s.labyrinthe) this.solLabyrinthe(s, fantome);
@@ -418,7 +436,7 @@ export class Vue {
       if (!d.bloquant && occupees.has(d.c + ',' + d.r)) continue;
       liste.push({ y: d.sol ? -1e6 : d.bloquant ? d.y : d.y - 30, f: () => this.element(d) });
     }
-    for (const t of s.tours) liste.push({ y: t.y + 1, f: () => { this.tour(t, t.id === ui.selection); if (t.aRetirer) Laby.croix(g, t.c, t.r); } });
+    for (const t of s.tours) liste.push({ y: t.y + 1, f: () => { this.tour(t, t.id === ui.selection); this.marquesTour(t); if (t.aRetirer) Laby.croix(g, t.c, t.r); } });
     if (s.labyrinthe) this.objetsLabyrinthe(s, liste);
     this.vendues = this.vendues.filter((v) => (v.t += dt) < DUREES.vente);
     for (const v of this.vendues) liste.push({ y: v.tour.y + 1, f: () => this.tour(v.tour, false, { genre: 'vente', t: v.t }) });
@@ -555,6 +573,24 @@ export class Vue {
       }
     }
     g.restore();
+  }
+
+  /** Étoiles de vétérance sous la tour et badge « Talent ! » quand un point attend (spec 026, lot 4). */
+  marquesTour(t) {
+    const g = this.g, n = etoiles(t);
+    if (n) {
+      g.font = 'bold 11px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      const txt = '★'.repeat(n), y = t.y + 29;
+      g.lineWidth = 3; g.strokeStyle = '#1a1420'; g.strokeText(txt, t.x, y);
+      g.fillStyle = '#f2c14e'; g.fillText(txt, t.x, y);
+    }
+    if (pointsLibres(t) > 0 && !t.aRetirer) {
+      const y = t.y - 38 + Math.sin(this.horloge * 5) * 2;
+      g.font = 'bold 11px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#1a1420'; g.fillRect(t.x - 25, y - 8, 50, 16);
+      g.fillStyle = '#9be37a'; g.fillRect(t.x - 24, y - 7, 48, 14);
+      g.fillStyle = '#1a1420'; g.fillText('Talent !', t.x, y + 0.5);
+    }
   }
 
   portee(x, y, r, ok) {

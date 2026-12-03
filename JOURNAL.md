@@ -39,3 +39,25 @@ Fait : 2 tours (soldats permanents déplaçables, retour 12 s ; revenu de fin de
 Fichiers : src/data/tours.js, src/sim/partie.js, src/main.js, src/ui/{fiches,interface}.js, src/render/{sprites,vue}.js, src/audio/son.js, tests/garnison-tresor.test.js.
 Piège : les soldats de la Garnison sont des groupes de `s.renforts` avec `tour` ; leurs chiffres vivent dans le groupe (`pvS`, `dpsS`, `coupE`, `armure`). Prix d'amélioration et Chevaliers 10/s inventés : à valider.
 Prochaine étape : essayer au navigateur (AZERTY 9 et 0, Déplacer les soldats), relancer `mettre-a-jour.sh` du hall, puis `/realiser 026 lot 4`.
+
+## 2026-12-01 — thnas — spec 026 lot 4 : vétérance, talents, pouvoirs de tour
+Fait : étoiles (+5 %/3 couronnes), talents (3 par sorte, points à 20 et 60 tués), pouvoirs actifs des 6 tours d'origine (touche A, recharge, visée Salve/Carreau), écran et fiche, tests.
+État : fini côté logique ; rendu non essayé (pas de navigateur sur thnas) ; branche empilée sur le lot 3b.
+Fichiers : src/data/talents.js, src/sim/{talents,partie}.js, src/ui/interface.js, src/main.js, src/render/vue.js, style.css, tests/talents-pouvoirs.test.js.
+Piège : Node 16 de thnas sans `structuredClone` : 6 fichiers de tests échouent avant comme après (à lancer avec Node ≥ 17). Noms des talents inventés : à valider.
+Prochaine étape : essayer au navigateur (badge, étoiles, Salve, Carreau royal), puis `/realiser 026 lot 5` (mutateurs, budget fixe).
+
+
+## 2026-12-03 — thnas — spec 026 lot 5 : mutateurs et budget fixe
+Fait : 6 mutateurs (cases à cocher), score et record local, rien au hall, tests ; Budget fixe réglé à × 20 (× 6 perdait vague 16).
+État : fini côté logique ; écran non essayé (pas de navigateur) ; branche empilée sur le lot 4, non poussée.
+Fichiers : src/data/mutateurs.js, src/sim/{partie,progression,hall}.js, src/main.js, src/ui/interface.js, src/render/vue.js, index.html, style.css, tests/mutateurs.test.js.
+Piège : `infini.test.js` (équilibre Montagne) échoue depuis la spec 025 ; Node 16 : `NODE_OPTIONS=--require` d'un petit `structuredClone` fait passer les autres.
+Prochaine étape : essayer au navigateur les lots 4 et 5, PR des lots 3b, 4, 5, puis `/realiser 026 lot 6` (défi, relecture gardien-enfants).
+
+## 2026-12-03 — thnas — spec 026 : décisions sur 3b-5, PR #59 à #62, lot 9 (éditeur de cartes)
+Fait : soin des soldats hors combat, « Relève ! », test Montagne adapté ; PR empilées #59 à #62 ; éditeur de cartes (tracé, seconde entrée, code TDM1, 5 dernières cartes), tests.
+État : lot 9 fini côté logique, écran essayé avec une page simulée seulement ; branche spec-026-lot-9-editeur non poussée.
+Fichiers : src/sim/{editeur,generateur,progression}.js, src/ui/{editeur,interface}.js, src/main.js, index.html, style.css, tests/editeur.test.js.
+Piège : fusionner les PR dans l'ordre #59, #60, #61, #62 ; hall à mettre à jour avant le jeu (`mettre-a-jour.sh`).
+Prochaine étape : essayer au navigateur (lots 3b, 4, 5, 9), PR du lot 9, puis lot 6, 7 ou 8.

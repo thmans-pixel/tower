@@ -13,8 +13,8 @@ export const THEMES = {
 };
 export const LONGUEURS = [20, 25, 30];
 
-const CHATEAU = { c: 21, r: 5, l: 3, h: 5 };
-const PORTE = [20, 7];                 // dernière case du chemin, devant le château
+export const CHATEAU = { c: 21, r: 5, l: 3, h: 5 };
+export const PORTE = [20, 7];                 // dernière case du chemin, devant le château
 const COL_FINALE = 19;                 // couloir qui mène à la porte
 
 const longueurChemin = (ch) => ch.slice(1).reduce((t, p, i) => t + Math.abs(p[0] - ch[i][0]) + Math.abs(p[1] - ch[i][1]), 0);
@@ -67,6 +67,9 @@ export function genererTrace(graine) {
   throw new Error('Aucun tracé valide pour la graine ' + graine);
 }
 
+/** Plus le chemin est long, plus les tours ont le temps de tirer : PV un peu plus forts au fil des vagues. */
+export const pvParVagueSelon = (longueur) => 0.02 + Math.max(0, ((longueur - 45) / 25) * 0.017);
+
 /** Description complète d'une carte aléatoire, au même format que celles de src/data/cartes.js. */
 export function genererCarte(graine, theme = 'prairie', nbVagues = 25) {
   const base = CARTES[theme];
@@ -78,8 +81,7 @@ export function genererCarte(graine, theme = 'prairie', nbVagues = 25) {
     nom: `Carte n° ${graine}`, resume: 'Carte aléatoire.',
     ouverte: true, orDepart: 260, graine,
     vitesse: base.vitesse || 1,
-    // Plus le chemin est long, plus les tours ont le temps de tirer : PV un peu plus forts au fil des vagues.
-    pvParVague: 0.02 + Math.max(0, ((longueur - 45) / 25) * 0.017),
+    pvParVague: pvParVagueSelon(longueur),
     vagues: Array.from({ length: nbVagues }, (_, i) => genererVague(graine, i + 1, 1.5)),
     chemins, entrees,
     chateau: { ...CHATEAU },

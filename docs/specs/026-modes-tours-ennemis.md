@@ -274,21 +274,21 @@ Chacun se vérifie par un test automatique (`npm test`) ou une manipulation pré
 17. [x] Repères du joueur automatique (Prairie, Désert, Montagne, labyrinthe) inchangés à ± 1 vie. — *`npm run simulate`.*
 
 **Lot 4**
-18. [ ] Après 3 couronnes, une tour a une étoile et fait 5 % de dégâts en plus ; jamais plus de 5 étoiles. — *Test.*
-19. [ ] `activer` refuse une tour de niveau 1 ou 2, et une tour en recharge ; la Rafale triple la cadence pendant 4 s. — *Test.*
-20. [ ] Chaque pouvoir de tour se lance depuis la fiche, montre sa recharge et produit un effet visible. — *Manipulation.*
-20a. [ ] Une tour gagne un point de talent à 20 d'expérience et un second à 60 ; `choisirTalent` refuse sans point libre et
+18. [x] Après 3 couronnes, une tour a une étoile et fait 5 % de dégâts en plus ; jamais plus de 5 étoiles. — *Test.*
+19. [x] `activer` refuse une tour de niveau 1 ou 2, et une tour en recharge ; la Rafale triple la cadence pendant 4 s. — *Test.*
+20. [~] Chaque pouvoir de tour se lance depuis la fiche, montre sa recharge et produit un effet visible. — *Manipulation.*
+20a. [x] Une tour gagne un point de talent à 20 d'expérience et un second à 60 ; `choisirTalent` refuse sans point libre et
     un talent déjà pris ; des Archers avec « Portée + 10 % » visent un ennemi à 1,08 × leur portée d'origine. — *Test.*
-20b. [ ] Le badge « Talent ! » apparaît quand un point attend ; le choix dans la fiche l'enlève ; la vente perd les talents.
+20b. [~] Le badge « Talent ! » apparaît quand un point attend ; le choix dans la fiche l'enlève ; la vente perd les talents.
     — *Manipulation.*
 
 **Lot 5**
-21. [ ] Chaque mutateur produit son effet (vitesse × 1,3 ; vente refusée ; portée × 0,8 ; Ogre aux vagues 5, 10, 15… ; or et
+21. [x] Chaque mutateur produit son effet (vitesse × 1,3 ; vente refusée ; portée × 0,8 ; Ogre aux vagues 5, 10, 15… ; or et
     vies ; aucun revenu en Budget fixe). — *Un test par mutateur.*
-22. [ ] Une victoire avec 8 vies, Brouillard et Sans revente donne le score 8 × 1,35 = 11 ; le record local est gardé.
+22. [x] Une victoire avec 8 vies, Brouillard et Sans revente donne le score 8 × 1,35 = 11 ; le record local est gardé.
     — *Test sur la logique de score et la progression.*
-23. [ ] Une partie avec mutateurs ne produit aucun envoi au hall. — *Test de `scoreHall`.*
-24. [ ] Le joueur automatique « posé » gagne la Prairie en Normal en Budget fixe. — *`simulate`, valeur notée.*
+23. [x] Une partie avec mutateurs ne produit aucun envoi au hall. — *Test de `scoreHall`.*
+24. [x] Le joueur automatique « posé » gagne la Prairie en Normal en Budget fixe. — *`simulate`, valeur notée.*
 
 **Lot 6**
 25. [ ] `defiDeLaSemaine('2026-S49')` donne toujours le même défi ; deux semaines voisines donnent des défis différents.
@@ -311,9 +311,9 @@ Chacun se vérifie par un test automatique (`npm test`) ou une manipulation pré
     local est gardé. — *Test.*
 
 **Lot 9**
-33. [ ] `carteDessinee` refuse un tracé coupé, qui se touche ou trop court, avec la raison ; accepte un tracé valide, et la
+33. [x] `carteDessinee` refuse un tracé coupé, qui se touche ou trop court, avec la raison ; accepte un tracé valide, et la
     carte se joue avec `nouvellePartie`. — *Test.*
-34. [ ] Le code de carte redonne exactement la même carte ; on peut tracer, copier le code, le relire sur un autre appareil et
+34. [~] Le code de carte redonne exactement la même carte ; on peut tracer, copier le code, le relire sur un autre appareil et
     jouer. — *Test + manipulation.*
 
 **Tous les lots**
@@ -433,3 +433,52 @@ Puis spec 027 : multijoueur en ligne (coop, duel), code de salon.
 - **À vérifier à la main** : aspect des deux sprites, des soldats en 3 et en 2, du bouton « Déplacer les soldats », boutique à dix boutons
   (étroit, mobile) ; équilibre réel (le joueur automatique ne les pose pas : repères inchangés, Prairie posé perd vague 18, pressé 20).
 
+### Lot 4 — Vétérance, talents et pouvoirs de tour (2026-12-01)
+- **Fait** : `src/data/talents.js` (`VETERANCE`, `SEUILS_TALENTS`, `TALENTS` = 8 sortes × 3, `POUVOIRS_TOUR` = 6) et `src/sim/talents.js`
+  (`etoiles`, `pointsLibres`, `xpRestante`, `appliquerTalents`, pur). `statsEffectives` applique étoiles (+5 % sur dégâts, brûlure, poison,
+  soldats) puis talents ; la Garnison lit maintenant `statsEffectives` (soldats + 20 % PV, retour 8 s). Expérience `t.xp` (`gagnerXp` : 1 par
+  tué ou mise à terre, 10 par boss), événements `point`, `talent`, `etoile`. Commandes `choisirTalent(s, id, talent)` (refus `point`, `deja`,
+  `impossible`) et `activer(s, id, x, y)` (refus `niveau`, `recharge`, `hs`, `cible`, `portee`, `impossible`) ; recharge `t.pouvoirT`, Rafale
+  `t.rafale` (recharge de tir × 3), projectile commun `nouveauProjectile`. Événements `pouvoirTour`, `carreauRoyal`.
+  Écran : étoiles sous la tour, badge « Talent ! », fiche (Vétérance, Expérience, trois talents, bouton de pouvoir avec recharge), touche A,
+  visée en deux temps pour la Salve et le Carreau royal (`ui.viseTour`). Tests : `tests/talents-pouvoirs.test.js`.
+- **Choix à valider** : noms des talents (la spec ne donnait que les effets) ; les étoiles s'ajoutent aussi à la Garnison ; Nova et Gel total
+  touchent les volants seulement si la tour les vise ; le Carreau royal part vers le point cliqué (n'importe où), la Salve en rond de 22 px.
+- **Écart** : critères 20 et 20b restent `[~]` : à essayer au navigateur (aucun navigateur sur thnas). Le sprite n'a pas de motif propre pour
+  chaque pouvoir : anneau doré, éclats et texte.
+- **Repères** : joueur automatique (étoiles seules, il ne choisit ni talent ni pouvoir) à une vague près (Normal 18-20 / Difficile 7 au lieu de 8).
+  Six fichiers de tests échouent sous Node 16 de thnas (`structuredClone`), avant comme après ce lot : à relancer avec Node ≥ 17.
+- **Hall** : `regles.json` inchangé ; les plafonds de dégâts par vague (20 000) sont à surveiller avec Nova et Carreau royal.
+
+### Lot 5 — Mutateurs et budget fixe (2026-12-03)
+- **Fait** : `src/data/mutateurs.js` ; `options.mutateurs` appliqués par `appliquerMutateurs` (`multVitesse`, `multPortee`, `multGain`,
+  `multBonus`, `bossTous`, `budgetFixe`), ignorés en labyrinthe et en mode infini ; `scoreMutateurs` ; record local
+  `progression.mutateurs` (`enregistrerMutateurs` ; cartes aléatoires : les 20 dernières) ; `scoreHall` vide. Écran : bouton
+  « Mutateurs » et cases à cocher, record sur les cartes, rappel sous la carte en jeu, bouton « Sans revente », score en fin de partie.
+  Tests : `tests/mutateurs.test.js` (critères 21 à 24).
+- **Chiffre réglé** : Budget fixe = or de départ **× 20** et non × 6. Depuis la spec 025, « posé » perd vague 16 à × 6, gagne avec
+  1 vie à × 15, 5 vies à × 20 (Prairie, Normal). Désert et Montagne restent perdus à × 20.
+- **Choix à valider** : « Or ÷ 2 » divise aussi le bonus d'appel anticipé, pas la Tour d'or ni la revente ; Brouillard réduit aussi
+  le Phare et le Comptoir, pas le déplacement des soldats de la Garnison ; la sélection des mutateurs n'est pas gardée après rechargement.
+- **À vérifier à la main** : écran des cartes (liste des mutateurs, mobile), écran de fin.
+- `npm test` (Node 16 avec un `structuredClone` ajouté le temps de l'essai) : seul échec, le test d'équilibre de la Montagne
+  (`infini.test.js`), déjà en échec sur `origin/main` avant les lots 4 et 5.
+
+### Décisions de Thibault (2026-12-03), après les lots 3b à 5
+- **Garnison** : hors combat, les soldats debout récupèrent 10 % des PV du groupe par seconde (`SOIN_GARNISON`) ; un soldat tombé
+  ne revient qu'avec un nouveau groupe. Le texte au retour d'un groupe devient « Relève ! » ; ni texte à la pose ni au déplacement.
+- **Test d'équilibre de la Montagne** adapté à la spec 025 : gagnée en Facile, vague 18 au moins en Normal.
+- **Gardés tels quels** : Budget fixe × 20 ; « Or ÷ 2 » sans la Tour d'or ni la revente ; portée du Brouillard ; mutateurs oubliés au
+  rechargement ; prix de la Garnison (90 / 150) et de la Tour d'or (120 / 200) ; Chevaliers 10 dégâts/s par soldat ; Banque 50 au
+  plus au total ; noms des talents ; étoiles appliquées aux soldats.
+- **Suite** : lot 9 (éditeur de cartes) avant les lots 6 à 8.
+
+### Lot 9 — Éditeur de cartes (2026-12-03)
+- **Fait** : `src/sim/editeur.js` (`prolonger`, `reculer`, `verifier`, `refus`, `carteDessinee`, `codeCarte`, `lireCodeCarte`),
+  écran `src/ui/editeur.js` ouvert par « Créer une carte » (carte aléatoire), `progression.cartesCreees` (5 au plus). Une carte créée
+  n'est ni classée ni comptée dans les cartes aléatoires gagnées ; les mutateurs cochés s'y appliquent. Tests : `tests/editeur.test.js`.
+- **Précisions** : un trait droit peut être posé d'un coup (clic plus loin ou glisser) ; « se toucher » = deux cases à 2 cases au plus
+  en ligne, ou en diagonale, sans l'être aussi le long du tracé (les 500 premiers tracés du générateur passent) ; la longueur de 30 à 90
+  porte sur le premier chemin seulement ; la seconde entrée s'arrête dès qu'elle touche le chemin.
+- **Reste à vérifier à la main** (critère 34) : tracer à la souris et au doigt, copier le code, le relire sur un autre appareil ; taille
+  des cases sur téléphone en portrait.
