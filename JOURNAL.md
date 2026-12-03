@@ -32,3 +32,10 @@ Fait : `reglages-tours.js` (245 nombres réglables), section « Tours » dans ad
 Fichiers : src/data/reglages-tours.js, src/sim/hall.js, src/main.js, admin.html, tools/hall/{hall.py,installer.sh,tower-hall.conf}, tools/serveur.py, tests/reglages-tours.test.js.
 Piège : 8029 est le vrai hall sur thnas : un essai local y a écrit une entrée « Alice » (à retirer avec `sudo tower-hall liste` puis `retirer <n>`) ; ne jamais `pkill -f` par motif.
 Prochaine étape : valider l'avenant en jeu, puis `/realiser 026 lot 3` (3b).
+
+## 2026-12-01 — thnas — spec 026 lot 3b : Garnison et Tour d'or
+Fait : 2 tours (soldats permanents déplaçables, retour 12 s ; revenu de fin de vague, Banque et Comptoir), touches 9 et 0, fiches, sprites, son, hall (`regles.json`), tests.
+État : fini (lot 3 complet ; branche empilée sur le 3a ; reste le lot 4 et suivants).
+Fichiers : src/data/tours.js, src/sim/partie.js, src/main.js, src/ui/{fiches,interface}.js, src/render/{sprites,vue}.js, src/audio/son.js, tests/garnison-tresor.test.js.
+Piège : les soldats de la Garnison sont des groupes de `s.renforts` avec `tour` ; leurs chiffres vivent dans le groupe (`pvS`, `dpsS`, `coupE`, `armure`). Prix d'amélioration et Chevaliers 10/s inventés : à valider.
+Prochaine étape : essayer au navigateur (AZERTY 9 et 0, Déplacer les soldats), relancer `mettre-a-jour.sh` du hall, puis `/realiser 026 lot 4`.

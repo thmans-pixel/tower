@@ -3,7 +3,7 @@
 import { TOURS, ORDRE_TOURS, CIBLAGES, statsTour, prixDirect } from '../data/tours.js';
 import { ENNEMIS, VOIENT_INVISIBLE } from '../data/ennemis.js';
 import { T, W, COLS, ROWS } from '../sim/const.js';
-import { composition, peutAppeler, bonusAppel, prixAmelioration, prixRevente, statsEffectives, enVague, magePres } from '../sim/partie.js';
+import { composition, peutAppeler, bonusAppel, prixAmelioration, prixRevente, statsEffectives, enVague, magePres, revenuTresor } from '../sim/partie.js';
 import { spriteTour } from '../render/sprites.js';
 import { spriteMur } from '../render/labyrinthe.js';
 import { LABYRINTHE, ZONES } from '../data/labyrinthe.js';
@@ -103,6 +103,7 @@ export class Interface {
       else if (act === 'vendre') actions.vendre();
       else if (act === 'annuler-vente') actions.annulerVente();
       else if (act === 'cibler') actions.cibler(b.dataset.mode);
+      else if (act === 'deplacer') actions.deplacer();
     });
   }
 
@@ -546,7 +547,7 @@ export class Interface {
     const vague = !!s.labyrinthe && enVague(s);
     const suiv = t.niveau === 0 ? statsEffectives(s, { ...t, niveau: 1 }) : null;   // flèches vers le niveau 2 seulement
     const prix = prixAmelioration(t, s), vente = prixRevente(t);
-    const sig = [t.id, t.niveau, t.variante, t.ciblage, Math.round(t.degats), t.abattus, t.couronnes, s.tours.length, rangDe(s, t), prix !== null && s.or >= prix, s.fin, vague, !!t.aRetirer, !!s.labyrinthe && populationLabyrinthe(s) + 1 > s.labyrinthe.popMax].join('|');
+    const sig = [t.id, t.niveau, t.variante, t.ciblage, Math.round(t.degats), t.abattus, t.couronnes, s.tours.length, rangDe(s, t), prix !== null && s.or >= prix, s.fin, vague, !!t.aRetirer, !!s.labyrinthe && populationLabyrinthe(s) + 1 > s.labyrinthe.popMax, ui.deplacer === t.id, t.sorte === 'tresor' ? revenuTresor(s, t) : 0].join('|');
     if (sig === this.signature && !p.hidden) return;
     this.signature = sig;
     const fleche = (a, b, f) => (b !== undefined && b !== a ? ` <em>→ ${f(b)}</em>` : '');
@@ -554,10 +555,23 @@ export class Interface {
     const cad = (c) => dec(1 / c);
     const pct = (r) => Math.round(r * 100) + ' %';
     const lignes = [
-      ...(n.phare || !n.degats ? [] : [[n.chaine ? 'Dégâts (1er)' : 'Dégâts', nb(n.degats) + (n.salve ? ` × ${n.salve}` : '') + fleche(n.degats, suiv?.degats, nb)]]),
-      ...(n.phare ? [] : [['Tirs par s', cad(n.cadence) + fleche(n.cadence, suiv?.cadence, cad)]]),
-      ['Portée (cases)', (n.porteeMin ? cases(n.porteeMin) + ' à ' : '') + cases(n.portee) + fleche(n.portee, suiv?.portee, cases)],
+      ...(n.phare || n.passif || !n.degats ? [] : [[n.chaine ? 'Dégâts (1er)' : 'Dégâts', nb(n.degats) + (n.salve ? ` × ${n.salve}` : '') + fleche(n.degats, suiv?.degats, nb)]]),
+      ...(n.phare || n.passif ? [] : [['Tirs par s', cad(n.cadence) + fleche(n.cadence, suiv?.cadence, cad)]]),
+      ...(n.portee ? [[n.garnison ? 'Déplacement (cases)' : n.revenu ? 'Comptoir (cases)' : 'Portée (cases)', (n.porteeMin ? cases(n.porteeMin) + ' à ' : '') + cases(n.portee) + fleche(n.portee, suiv?.portee, cases)]] : []),
     ];
+    if (n.garnison) {
+      const g = n.garnison, gs = suiv?.garnison;
+      lignes.push(['Soldats', `${g.soldats} × ${g.pv} PV` + fleche(g.pv, gs?.pv, (v) => v + ' PV')],
+        ['Dégâts par soldat', g.dps + '/s' + fleche(g.dps, gs?.dps, (v) => v + '/s')]);
+      if (g.armure) lignes.push(['Armure', pct(g.armure)]);
+      lignes.push(['Retour', g.retour + ' s après leur chute']);
+    }
+    if (n.revenu) {
+      lignes.push(['Versement', `${revenuTresor(s, t)} or à la fin de la vague` + fleche(revenuTresor(s, t), suiv ? revenuTresor(s, { ...t, niveau: 1 }) : undefined, (v) => v + ' or')]);
+      if (n.revenu.part) lignes.push(['Banque', `${n.revenu.base} + ${pct(n.revenu.part)} de l’or en réserve, ${n.revenu.plafond} au plus`]);
+      if (n.revenu.parTue) lignes.push(['Comptoir', `+ 1 or par ennemi tué à ${cases(n.revenu.rayon)} cases ou moins`]);
+      if (s.budgetFixe) lignes.push(['Budget fixe', 'ne verse rien']);
+    }
     if (n.poison) lignes.push(['Poison', `${n.poison.dps}/s par dose, ${n.poison.doses} doses au plus` + fleche(n.poison.dps, suiv?.poison?.dps, (d) => d + '/s')]);
     if (n.phare) lignes.push(['Révèle', 'les spectres à sa portée, pour toutes les tours']);
     if (n.signal) lignes.push(['Signal', `+ ${pct(n.signal)} de dégâts subis à sa portée`]);
@@ -581,7 +595,7 @@ export class Interface {
     if (t.sorte === 'archers') lignes.push(['Flèches enchantées', magePres(s, t) ? 'actives : un Mage est tout près' : 'avec un Mage à 2 cases ou moins : ignorent 50 % d’armure en plus']);
     if (t.sorte === 'canon') lignes.push(['Fracas', 'double dégât aux ennemis gelés ou étourdis']);
     if (t.sorte === 'tempete') lignes.push(['Surcharge', 'l’éclair fait exploser un ennemi en feu']);
-    if (!n.phare) lignes.push(['Vise', n.volants ? 'sol et air' : 'sol seulement']);
+    if (!n.phare && !n.passif) lignes.push(['Vise', n.volants ? 'sol et air' : 'sol seulement']);
     if (zoneTour) lignes.push(['Zone', `${zoneTour.nom} : ${zoneTour.portee ? 'portée + 25 %' : zoneTour.degats ? 'dégâts + 25 %' : 'cadence − 25 %'}`]);
     if (s.labyrinthe) lignes.push(['Population', `${t.niveau + 1} place${t.niveau ? 's' : ''}`]);
     lignes.push(['Rang', `${rangDe(s, t)}${rangDe(s, t) === 1 ? 'er' : 'e'} sur ${s.tours.length}`], ['Vagues remportées', t.couronnes ? '♛ ' + t.couronnes : '0']);
@@ -606,9 +620,10 @@ export class Interface {
       <h3>${titre}</h3>
       ${rappel}
       <dl class="stats">${lignes.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>
-      ${n.aura || n.phare ? '' : `<div class="etiquette">Ciblage</div>
+      ${n.aura || n.phare || n.passif ? '' : `<div class="etiquette">Ciblage</div>
       <div class="ciblage">${Object.entries(CIBLAGES).filter(([m]) => (m !== 'volants' || n.volants) && (m !== 'invisibles' || VOIENT_INVISIBLE.includes(t.sorte) || s.tours.some((x) => x.sorte === 'phare'))).map(([m, l]) =>
         `<button data-act="cibler" data-mode="${m}" class="${t.ciblage === m ? 'actif' : ''}">${l}</button>`).join('')}</div>`}
+      ${t.sorte === 'garnison' && !t.aRetirer ? `<button class="action${ui.deplacer === t.id ? ' actif' : ''}" data-act="deplacer">${ui.deplacer === t.id ? 'Cliquez une case du chemin…' : 'Déplacer les soldats'}</button>` : ''}
       ${amelioration}
       ${t.aRetirer ? `<button class="action" data-act="annuler-vente">Annuler la vente</button>`
         : `<button class="action vendre" data-act="vendre" ${s.fin ? 'disabled' : ''}>${vague ? 'Vendre à la fin de la vague' : 'Vendre'} · +${vente} or</button>`}`;

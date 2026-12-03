@@ -158,7 +158,7 @@ test('critère 14 : les touches 1 à 9 puis 0 choisissent les tours (AZERTY comp
   assert.equal(rangDeTouche({ code: 'KeyM' }), 0);
   assert.equal(etiquetteRang(7), 'è 7');
   assert.equal(etiquetteRang(10), 'à 0');
-  ORDRE_TOURS.forEach((k, i) => assert.equal(TOURS[k].touche, String(i + 1)));
+  ORDRE_TOURS.forEach((k, i) => assert.equal(TOURS[k].touche, String((i + 1) % 10)));
 });
 
 test('critère 15 : la liste des tours du jeu et celle du serveur du hall sont les mêmes', () => {

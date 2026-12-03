@@ -27,6 +27,16 @@ export function effets(n) {
   const l = [];
   if (n.poison) l.push(['Poison', `${n.poison.dps}/s par dose, ${n.poison.doses} doses au plus, ${n.poison.duree} s`, 'poison']);
   if (n.phare) l.push(['Révèle', 'les spectres à sa portée, pour toutes les tours', 'phare']);
+  if (n.garnison) {
+    const g = n.garnison;
+    l.push(['Soldats', `${g.soldats} × ${g.pv} PV`, 'soldats'], ['Dégâts par soldat', g.dps + '/s', 'dps']);
+    if (g.armure) l.push(['Armure', pct(g.armure), 'armure']);
+    l.push(['Retour', g.retour + ' s après leur chute', 'retour']);
+  }
+  if (n.revenu) {
+    const r = n.revenu;
+    l.push(['Versement', `${r.base} or à la fin de chaque vague` + (r.part ? ` + ${pct(r.part)} de l’or en réserve (${r.plafond} au plus)` : '') + (r.parTue ? ` + ${r.parTue} or par ennemi tué à ${cases(r.rayon)} cases ou moins` : ''), 'revenu']);
+  }
   if (n.signal) l.push(['Signal', `+ ${pct(n.signal)} de dégâts subis à sa portée`, 'signal']);
   if (n.zone) l.push(['Zone (cases)', cases(n.zone), 'zone']);
   if (n.porteeMin) l.push(['Angle mort (cases)', cases(n.porteeMin), 'porteeMin']);
@@ -45,6 +55,8 @@ export function effets(n) {
 /** Pastilles : type de dégâts, volants, invisibles. */
 export function pastilles(sorte, n = statsNiveau(sorte, 0)) {
   if (n.phare) return `<div class="pastilles"><span class="pastille oui">révèle les invisibles</span><span class="pastille non">n’attaque pas</span></div>`;
+  if (n.revenu) return `<div class="pastilles"><span class="pastille oui">verse de l’or</span><span class="pastille non">n’attaque pas</span></div>`;
+  if (n.garnison) return `<div class="pastilles"><span class="pastille physique" title="Réduit par l’armure">physique</span><span class="pastille non">pas les volants</span><span class="pastille oui">soldats permanents</span></div>`;
   const p = [
     n.degat === 'magique'
       ? '<span class="pastille magique" title="Ignore l’armure">magique</span>'
@@ -58,9 +70,9 @@ export function pastilles(sorte, n = statsNiveau(sorte, 0)) {
 /** Tableau de base : dégâts, tirs par seconde, portée, puis les effets. */
 export function tableau(n) {
   const l = [
-    ...(n.phare || !n.degats ? [] : [[n.chaine ? 'Dégâts (1er)' : 'Dégâts', texteDegats(n)]]),
-    ...(n.phare ? [] : [['Tirs par s', n.aura ? 'en continu' : tirs(n.cadence)]]),
-    ['Portée', (n.porteeMin ? cases(n.porteeMin) + ' à ' : '') + cases(n.portee) + ' cases'],
+    ...(n.phare || n.passif || !n.degats ? [] : [[n.chaine ? 'Dégâts (1er)' : 'Dégâts', texteDegats(n)]]),
+    ...(n.phare || n.passif ? [] : [['Tirs par s', n.aura ? 'en continu' : tirs(n.cadence)]]),
+    ...(n.portee ? [[n.garnison ? 'Déplacement' : n.revenu ? 'Comptoir' : 'Portée', (n.porteeMin ? cases(n.porteeMin) + ' à ' : '') + cases(n.portee) + ' cases']] : []),
     ...effets(n).filter(([, , k]) => k !== 'porteeMin' && k !== 'salve'),
   ];
   return `<dl class="stats">${l.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
@@ -79,13 +91,26 @@ export function comparer(avant, apres) {
   if (degatsTir(avant) !== degatsTir(apres)) {
     l.push({ libelle: 'Dégâts', avant: texteDegats(avant), apres: texteDegats(apres), sens: degatsTir(apres) > degatsTir(avant) ? 'mieux' : 'moins' });
   }
+  if (avant.garnison && apres.garnison) {
+    const a = avant.garnison, b = apres.garnison;
+    cmp('Soldats', a.soldats, b.soldats, (v) => v);
+    cmp('PV par soldat', a.pv, b.pv, nb);
+    cmp('Dégâts par soldat', a.dps, b.dps, (v) => v + '/s');
+    cmp('Armure', a.armure, b.armure, pct);
+    cmp('Retour (s)', a.retour, b.retour, (v) => v, (v) => v, false);
+  }
+  if (avant.revenu && apres.revenu) cmp('Versement de base', avant.revenu.base, apres.revenu.base, (v) => v + ' or');
+  if (avant.revenu && apres.revenu) {
+    if (apres.revenu.part && !avant.revenu.part) l.push({ libelle: 'Banque', avant: '', apres: `+ ${pct(apres.revenu.part)} de l’or en réserve (${apres.revenu.plafond} au plus)`, sens: 'nouveau' });
+    if (apres.revenu.parTue && !avant.revenu.parTue) l.push({ libelle: 'Comptoir', avant: '', apres: `+ ${apres.revenu.parTue} or par ennemi tué à ${cases(apres.revenu.rayon)} cases ou moins`, sens: 'nouveau' });
+  }
   if (avant.poison && apres.poison) {
     cmp('Poison par dose', avant.poison.dps, apres.poison.dps, (d) => d + '/s');
     cmp('Doses au plus', avant.poison.doses, apres.poison.doses, (d) => d);
   }
   if (avant.cadence && apres.cadence && !avant.aura && !apres.aura) cmp('Tirs par s', avant.cadence, apres.cadence, tirs, tirs, false);
   else if (apres.aura && !avant.aura && avant.cadence) l.push({ libelle: 'Tirs', avant: tirs(avant.cadence) + '/s', apres: 'en continu', sens: 'nouveau' });
-  cmp('Portée (cases)', avant.portee, apres.portee, cases);
+  if (avant.portee && apres.portee) cmp('Portée (cases)', avant.portee, apres.portee, cases);
   if (avant.zone && apres.zone) cmp('Zone (cases)', avant.zone, apres.zone, cases);
   if (avant.ralenti && apres.ralenti) cmp('Ralentit', avant.ralenti, apres.ralenti, pct);
   if (avant.duree && apres.duree && !apres.aura) cmp('Durée du ralenti', avant.duree, apres.duree, (d) => dec(d) + ' s');

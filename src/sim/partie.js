@@ -84,8 +84,9 @@ export function populationLabyrinthe(s) {
 }
 
 /** Pourquoi on ne peut pas construire en (c, r) : 'place', 'population' (labyrinthe : plafond atteint), 'bouche' (labyrinthe : plus de passage), ou null. */
-export function raisonPose(s, c, r, places = 1) {
+export function raisonPose(s, c, r, places = 1, sorte = null) {
   if (!caseLibre(s, c, r)) return 'place';
+  if (sorte === 'garnison' && !presDuChemin(s, c, r)) return 'chemin';   // spec 026 : à 2 cases ou moins du chemin
   if (!s.labyrinthe) return null;
   if (populationLabyrinthe(s) + places > s.labyrinthe.popMax) return 'population';
   const b = bloquesPrevus(s);
@@ -93,7 +94,7 @@ export function raisonPose(s, c, r, places = 1) {
   return passageAPied(s.carte.lab, b) ? null : 'bouche';
 }
 
-export const peutPoser = (s, c, r, places = 1) => raisonPose(s, c, r, places) === null;
+export const peutPoser = (s, c, r, places = 1, sorte = null) => raisonPose(s, c, r, places, sorte) === null;
 
 function construireTour(s, sorte, c, r, prix, variante = null) {
   const t = {
@@ -124,7 +125,7 @@ function poserTour(s, sorte, c, r, variante) {
   if (!d || s.fin) return { ok: false, raison: 'impossible' };
   if (s.labyrinthe && !enVague(s)) appliquerPrevus(s);
   const places = variante ? 3 : 1, prix = variante ? prixEvoluee(sorte) : d.prix;
-  const raison = raisonPose(s, c, r, places);
+  const raison = raisonPose(s, c, r, places, sorte);
   if (raison) return { ok: false, raison };
   if (s.or < prix) return { ok: false, raison: 'or' };
   s.or -= prix;
@@ -594,7 +595,7 @@ export function appelerRenforts(s, c, r) {
   });
   if (!pos) return { ok: false, raison: 'place' };
   s.pouvoirs.renforts = p.recharge;
-  const g = { id: s.prochainId++, x: pos.x, y: pos.y, ds, pv: p.pv * p.soldats, pvMax: p.pv * p.soldats, t: p.duree, coup: 0 };
+  const g = { id: s.prochainId++, x: pos.x, y: pos.y, ds, pv: p.pv * p.soldats, pvMax: p.pv * p.soldats, t: p.duree, coup: 0, pvS: p.pv, dpsS: p.dps, coupE: p.coupEnnemi, armure: 0 };
   s.renforts.push(g);
   ev(s, 'renforts', { x: g.x, y: g.y });
   return { ok: true, groupe: g };
@@ -632,16 +633,108 @@ function pouvoirsJoueur(s, dt) {
     const g = s.renforts[i];
     g.t -= dt;
     const bloques = s.ennemis.filter((e) => e.bloque === g.id);
-    g.pv -= bloques.length * pr.coupEnnemi * dt;
-    const soldats = Math.ceil(g.pv / pr.pv);
-    if (bloques.length && soldats > 0) { g.coup = 0.2; blesser(s, bloques[0], pr.dps * soldats * dt, 'physique', null, 0, true); }
+    g.pv -= bloques.length * g.coupE * (1 - g.armure) * dt;
+    const soldats = Math.ceil(g.pv / g.pvS);
+    const tourG = g.tour ? s.tours.find((x) => x.id === g.tour) : null;
+    if (bloques.length && soldats > 0) { g.coup = 0.2; blesser(s, bloques[0], g.dpsS * soldats * dt, 'physique', tourG, 0, true); }
     else if (g.coup > 0) g.coup -= dt;
     if (g.t <= 0 || g.pv <= 0) {
       s.renforts.splice(i, 1);
       for (const e of s.ennemis) if (e.bloque === g.id) e.bloque = null;
+      if (tourG) tourG.relais = statsTour(tourG).garnison.retour;   // Garnison : un nouveau groupe arrive plus tard
       ev(s, 'finRenforts', { x: g.x, y: g.y, tombes: g.pv <= 0 });
     }
   }
+  garnisons(s, dt);
+}
+
+// ---------------------------------------------------------------- Garnison (spec 026, lot 3b)
+
+/** Une case de chemin se trouve à `rayon` cases ou moins de (c, r) (distance en cases, diagonales comprises). */
+export function presDuChemin(s, c, r, rayon = 2) {
+  const chemin = s.labyrinthe ? new Set(s.carte.cheminCases.map(([i, j]) => cle(i, j))) : null;
+  for (let dc = -rayon; dc <= rayon; dc++) for (let dr = -rayon; dr <= rayon; dr++) {
+    if (chemin ? chemin.has(cle(c + dc, r + dr)) : s.carte.etat(c + dc, r + dr) === CHEMIN) return true;
+  }
+  return false;
+}
+
+/** Distances (une par route qui passe par le point) et position d'un point du chemin ; null s'il n'est sur aucun trajet. */
+function ancrer(s, x, y) {
+  const ds = {};
+  let pos = null;
+  s.carte.sols.forEach((tr, k) => {
+    const { d, ecart } = distanceSurTrajet(tr, x, y);
+    if (ecart < 6) { ds[k] = d; pos = pos || positionSur(tr, d); }
+  });
+  return pos ? { ds, pos } : null;
+}
+
+/** Point du chemin le plus proche de (x, y), sur l'ensemble des routes. */
+function pointLePlusProche(s, x, y) {
+  let meilleur = null;
+  for (const tr of s.carte.sols) {
+    const { d, ecart } = distanceSurTrajet(tr, x, y);
+    if (!meilleur || ecart < meilleur.ecart) meilleur = { ecart, p: positionSur(tr, d) };
+  }
+  return meilleur ? meilleur.p : null;
+}
+
+/** Fixe le groupe de la Garnison sur le point (x, y) du chemin, ou sur le point le plus proche de la tour si x est omis ou perdu. */
+function poster(s, t, g, x = t.poste && t.poste.x, y = t.poste && t.poste.y) {
+  let a = x === undefined ? null : ancrer(s, x, y);
+  if (!a) {
+    const p = pointLePlusProche(s, t.x, t.y);
+    a = p && ancrer(s, p.x, p.y);
+  }
+  if (!a) return false;
+  t.poste = { x: a.pos.x, y: a.pos.y };
+  g.x = a.pos.x; g.y = a.pos.y; g.ds = a.ds; g.sols = s.carte.sols;
+  return true;
+}
+
+/**
+ * Chaque Garnison garde un groupe de soldats : elle le crée, l'ajuste à son niveau, le replace quand le chemin change
+ * (labyrinthe) et le retire si la tour est vendue. Un groupe détruit revient après `retour` secondes (`t.relais`).
+ */
+function garnisons(s, dt) {
+  for (let i = s.renforts.length - 1; i >= 0; i--) {
+    const g = s.renforts[i];
+    if (g.tour && !s.tours.some((x) => x.id === g.tour && !x.aRetirer)) {
+      s.renforts.splice(i, 1);
+      for (const e of s.ennemis) if (e.bloque === g.id) e.bloque = null;
+    }
+  }
+  for (const t of s.tours) {
+    if (t.sorte !== 'garnison' || t.aRetirer) continue;
+    const n = statsTour(t).garnison;
+    let g = s.renforts.find((x) => x.tour === t.id);
+    if (!g) {
+      if (t.relais > 0) { t.relais -= dt; continue; }
+      g = { id: s.prochainId++, tour: t.id, x: t.x, y: t.y, ds: {}, pv: n.soldats * n.pv, pvMax: n.soldats * n.pv, t: Infinity, coup: 0 };
+      if (!poster(s, t, g)) continue;
+      s.renforts.push(g);
+      ev(s, 'renforts', { x: g.x, y: g.y });
+    }
+    const max = n.soldats * n.pv;
+    if (max !== g.pvMax) { g.pv += max - g.pvMax; g.pvMax = max; }   // amélioration : les soldats gagnent les PV en plus
+    g.pvS = n.pv; g.dpsS = n.dps; g.coupE = POUVOIRS.renforts.coupEnnemi; g.armure = n.armure;
+    if (g.sols !== s.carte.sols) poster(s, t, g);   // le chemin a changé (labyrinthe)
+  }
+}
+
+/** « Déplacer les soldats » : le groupe de la Garnison va sur une case de chemin à 2 cases (80 px) ou moins de la tour. */
+export function deplacerSoldats(s, id, c, r) {
+  const t = s.tours.find((x) => x.id === id);
+  if (!t || t.sorte !== 'garnison' || s.fin || t.aRetirer) return { ok: false, raison: 'impossible' };
+  const surChemin = s.labyrinthe ? s.carte.cheminCases.some(([i, j]) => i === c && j === r) : s.carte.etat(c, r) === CHEMIN;
+  if (!surChemin || Math.hypot(centre(c) - t.x, centre(r) - t.y) > statsTour(t).portee + 1e-6) return { ok: false, raison: 'place' };
+  const a = ancrer(s, centre(c), centre(r));
+  if (!a) return { ok: false, raison: 'place' };
+  t.poste = { x: a.pos.x, y: a.pos.y };
+  const g = s.renforts.find((x) => x.tour === t.id);
+  if (g) { poster(s, t, g); ev(s, 'renforts', { x: g.x, y: g.y }); }
+  return { ok: true };
 }
 
 /** Avancement d'un ennemi sur son trajet, de 0 à 1 (sert aux ciblages premier et dernier). */
@@ -718,7 +811,7 @@ const VITESSE_PROJ = { archers: 520, canon: 300, givre: 420, mage: 360, baliste:
 function tirer(s, dt) {
   for (const t of s.tours) {
     if (t.hs > 0) { t.hs -= dt; continue; }   // hors service (Sapeur)
-    if (t.sorte === 'phare') continue;   // le Phare n'attaque pas
+    if (statsTour(t).passif || t.sorte === 'phare') continue;   // le Phare, la Garnison et la Tour d'or n'attaquent pas
     t.recharge -= dt;
     if (t.tir > 0) t.tir -= dt;
     if (t.recharge > 0) continue;
@@ -964,9 +1057,27 @@ export function blesser(s, e, degats, type, tour, perce = 0, continu = false) {
   s.or += gain; s.orGagne += gain; s.orVague[e.vague] = (s.orVague[e.vague] || 0) + gain;
   s.abattus++;
   if (tour) tour.abattus++;
+  noterTue(s, e);
   ev(s, 'mort', { id: e.id, sorte: e.sorte, x: e.x, y: e.y, dx: e.dx, dy: e.dy, or: gain, vol: e.vol, boss: !!ENNEMIS[e.sorte].boss });
   const div = ENNEMIS[e.sorte].division;
   if (div) for (let k = 0; k < div.nombre; k++) apparaitre(s, div.sorte, e.vague, Math.max(0, e.d + (k - (div.nombre - 1) / 2) * 14), e.route);
+}
+
+/** Comptoir (Tour d'or, spec 026) : chaque ennemi tué à portée de la tour compte pour le prochain versement. */
+function noterTue(s, e) {
+  for (const t of s.tours) {
+    if (t.sorte !== 'tresor' || t.niveau < 2 || t.variante !== 'b') continue;
+    if (Math.hypot(t.x - e.x, t.y - e.y) <= statsTour(t).revenu.rayon) t.tues = (t.tues || 0) + 1;
+  }
+}
+
+/** Or versé par une Tour d'or à la fin d'une vague (entier). */
+export function revenuTresor(s, t) {
+  const r = statsTour(t).revenu;
+  let or = r.base;
+  if (r.part) or += Math.floor(s.or * r.part);
+  if (r.parTue) or += (t.tues || 0) * r.parTue;
+  return Math.floor(r.plafond ? Math.min(or, r.plafond) : or);
 }
 
 /**
@@ -984,6 +1095,7 @@ function metAterre(s, e, tour) {
   s.or += gain; s.orGagne += gain; s.orVague[e.vague] = (s.orVague[e.vague] || 0) + gain;
   s.abattus++;
   if (tour) tour.abattus++;
+  noterTue(s, e);
   s.vies++;
   ev(s, 'aTerre', { id: e.id, sorte: e.sorte, x: e.x, y: e.y, or: gain, vol: e.vol, boss: !!d.boss });
   if (s.vies >= s.labyrinthe.objectif && !s.fin) { s.fin = 'victoire'; ev(s, 'victoire'); }
@@ -1030,6 +1142,13 @@ function bilanVagues(s) {
       meilleure.couronnes++;
       s.or += prime; s.orGagne += prime;
       ev(s, 'tourDeLaVague', { tour: meilleure.id, sorte: meilleure.sorte, niveau: meilleure.niveau, nom: nomTour(meilleure), x: meilleure.x, y: meilleure.y, vague: v, or: prime });
+    }
+    if (!s.budgetFixe) for (const t of s.tours) {   // Tours d'or : versées après la prime, hors compensation de l'or
+      if (t.sorte !== 'tresor' || t.aRetirer || t.hs > 0) continue;
+      const or = revenuTresor(s, t);
+      t.tues = 0;
+      s.or += or; s.orGagne += or;
+      ev(s, 'revenuTresor', { tour: t.id, x: t.x, y: t.y, or });
     }
     delete s.orVague[v];
     for (const t of [...s.tours, ...s.vendues]) if (t.degatsVague) delete t.degatsVague[v];
