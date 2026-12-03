@@ -16,10 +16,34 @@ import { THEMES, LONGUEURS } from '../sim/generateur.js';
 import { codeProgression, lireCode } from '../sim/transfert.js';
 import { CARTES } from '../data/cartes.js';
 import { scoreInfini, classement, populationLabyrinthe } from '../sim/partie.js';
+import { TALENTS, POUVOIRS_TOUR } from '../data/talents.js';
+import { etoiles, couronnesRestantes, xpRestante, pointsLibres } from '../sim/talents.js';
 
 const $ = (id) => document.getElementById(id);
 const nb = (n) => Math.round(n).toLocaleString('fr-FR');
 const dec = (n, d = 1) => n.toLocaleString('fr-FR', { maximumFractionDigits: d, minimumFractionDigits: d });
+/** Pouvoir actif d'une tour de niveau 3 ou plus (spec 026, lot 4) : bouton avec recharge, touche A. */
+function fichePouvoirTour(t, ui) {
+  const p = POUVOIRS_TOUR[t.sorte];
+  if (!p || t.aRetirer) return '';
+  if (t.niveau < 2) return `<div class="encadre"><div class="etiquette">Pouvoir : ${p.nom}</div><p>${p.resume}. Disponible au niveau 3.</p></div>`;
+  const attente = t.pouvoirT > 0;
+  const vise = ui.viseTour === t.id;
+  const texte = attente ? `${p.nom} · ${Math.ceil(t.pouvoirT)} s` : vise ? 'Cliquez sur la carte…' : `${p.nom} · prêt`;
+  return `<div class="encadre"><div class="etiquette">Pouvoir actif · touche A</div><p>${p.description} Recharge ${p.recharge} s.</p></div>
+    <button class="action pouvoir${vise ? ' actif' : ''}" data-act="pouvoir" ${attente ? 'disabled' : ''}>${texte}</button>`;
+}
+
+/** Talents d'une tour : trois choix, deux au plus, un point à 20 puis 60 d'expérience. */
+function ficheTalents(t) {
+  const liste = TALENTS[t.sorte];
+  if (!liste || t.aRetirer) return '';
+  const libres = pointsLibres(t), pris = t.talents || [];
+  return `<div class="etiquette">Talents${libres ? ` · ${libres} point${libres > 1 ? 's' : ''} à dépenser` : ''}</div><div class="talents">` +
+    liste.map((x) => `<button class="talent${pris.includes(x.id) ? ' pris' : ''}" data-act="talent" data-talent="${x.id}" ${pris.includes(x.id) || !libres ? 'disabled' : ''}>
+      <b>${pris.includes(x.id) ? '✔ ' : ''}${x.nom}</b><small>${x.description}</small></button>`).join('') + '</div>';
+}
+
 /** Ce que contient une progression, en une phrase. */
 function resumeProgression(p) {
   const cartes = ORDRE_CARTES.filter((c) => p.debloquees.includes(c)).map((c) => CARTES[c].nom).join(', ');
@@ -104,6 +128,8 @@ export class Interface {
       else if (act === 'annuler-vente') actions.annulerVente();
       else if (act === 'cibler') actions.cibler(b.dataset.mode);
       else if (act === 'deplacer') actions.deplacer();
+      else if (act === 'talent') actions.talent(b.dataset.talent);
+      else if (act === 'pouvoir') actions.pouvoirTour();
     });
   }
 
@@ -547,7 +573,7 @@ export class Interface {
     const vague = !!s.labyrinthe && enVague(s);
     const suiv = t.niveau === 0 ? statsEffectives(s, { ...t, niveau: 1 }) : null;   // flèches vers le niveau 2 seulement
     const prix = prixAmelioration(t, s), vente = prixRevente(t);
-    const sig = [t.id, t.niveau, t.variante, t.ciblage, Math.round(t.degats), t.abattus, t.couronnes, s.tours.length, rangDe(s, t), prix !== null && s.or >= prix, s.fin, vague, !!t.aRetirer, !!s.labyrinthe && populationLabyrinthe(s) + 1 > s.labyrinthe.popMax, ui.deplacer === t.id, t.sorte === 'tresor' ? revenuTresor(s, t) : 0].join('|');
+    const sig = [t.id, t.niveau, t.variante, t.ciblage, Math.round(t.degats), t.abattus, t.couronnes, s.tours.length, rangDe(s, t), prix !== null && s.or >= prix, s.fin, vague, !!t.aRetirer, !!s.labyrinthe && populationLabyrinthe(s) + 1 > s.labyrinthe.popMax, ui.deplacer === t.id, t.sorte === 'tresor' ? revenuTresor(s, t) : 0, t.xp || 0, (t.talents || []).length, Math.ceil(t.pouvoirT || 0), ui.viseTour === t.id].join('|');
     if (sig === this.signature && !p.hidden) return;
     this.signature = sig;
     const fleche = (a, b, f) => (b !== undefined && b !== a ? ` <em>→ ${f(b)}</em>` : '');
@@ -599,6 +625,9 @@ export class Interface {
     if (zoneTour) lignes.push(['Zone', `${zoneTour.nom} : ${zoneTour.portee ? 'portée + 25 %' : zoneTour.degats ? 'dégâts + 25 %' : 'cadence − 25 %'}`]);
     if (s.labyrinthe) lignes.push(['Population', `${t.niveau + 1} place${t.niveau ? 's' : ''}`]);
     lignes.push(['Rang', `${rangDe(s, t)}${rangDe(s, t) === 1 ? 'er' : 'e'} sur ${s.tours.length}`], ['Vagues remportées', t.couronnes ? '♛ ' + t.couronnes : '0']);
+    const nbEt = etoiles(t), reste = couronnesRestantes(t);
+    lignes.push(['Vétérance', (nbEt ? '★'.repeat(nbEt) + ' · ' : '') + (reste === null ? 'maximum (+25 %)' : `encore ${reste} couronne${reste > 1 ? 's' : ''} (+5 % par étoile)`)]);
+    if (TALENTS[t.sorte]) { const xr = xpRestante(t); lignes.push(['Expérience', nb(t.xp || 0) + (xr === null ? '' : ` · encore ${xr} pour un talent`)]); }
     lignes.push(['Dégâts totaux', nb(t.degats)], [s.labyrinthe ? 'Mises à terre' : 'Abattus', nb(t.abattus)]);
     const ultime = t.niveau === 3 ? d.ultimes[t.variante] : null;
     const maxi = estPrestige(s.difficulte) ? 4 : 3;
@@ -624,6 +653,8 @@ export class Interface {
       <div class="ciblage">${Object.entries(CIBLAGES).filter(([m]) => (m !== 'volants' || n.volants) && (m !== 'invisibles' || VOIENT_INVISIBLE.includes(t.sorte) || s.tours.some((x) => x.sorte === 'phare'))).map(([m, l]) =>
         `<button data-act="cibler" data-mode="${m}" class="${t.ciblage === m ? 'actif' : ''}">${l}</button>`).join('')}</div>`}
       ${t.sorte === 'garnison' && !t.aRetirer ? `<button class="action${ui.deplacer === t.id ? ' actif' : ''}" data-act="deplacer">${ui.deplacer === t.id ? 'Cliquez une case du chemin…' : 'Déplacer les soldats'}</button>` : ''}
+      ${fichePouvoirTour(t, ui)}
+      ${ficheTalents(t)}
       ${amelioration}
       ${t.aRetirer ? `<button class="action" data-act="annuler-vente">Annuler la vente</button>`
         : `<button class="action vendre" data-act="vendre" ${s.fin ? 'disabled' : ''}>${vague ? 'Vendre à la fin de la vague' : 'Vendre'} · +${vente} or</button>`}`;
