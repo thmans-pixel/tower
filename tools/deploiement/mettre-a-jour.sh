@@ -67,6 +67,11 @@ principal() {
     systemctl restart tower-hall
     echo "Hall of fame relancé."
   fi
+  # Les salons à deux (spec 027) : même chose. Les parties à deux en cours sont coupées.
+  if systemctl cat tower-salon >/dev/null 2>&1; then
+    systemctl restart tower-salon
+    echo "Salons à deux relancés."
+  fi
 
   echo "En ligne : version $VERSION du $HORODATAGE, dans $SITE"
 }

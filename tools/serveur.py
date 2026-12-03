@@ -8,6 +8,8 @@ Usage, depuis le dossier du jeu : python3 tools/serveur.py [port]   (8028 par d�
 """
 import http.client
 import os
+import select
+import socket
 import sys
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
@@ -45,7 +47,33 @@ class SansCache(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    # /api/salon : WebSocket passée telle quelle au serveur de salons local (tools/salon/salon.py serveur, port
+    # SALON_PORT, 8030 par défaut — le VRAI service sur thnas). Pour essayer : lancer les deux avec SALON_PORT=8040,
+    # et le salon avec SALON_ORIGINES=http://localhost:8028 (l'adresse tapée dans le navigateur).
+    def salon(self):
+        self.close_connection = True
+        try:
+            distant = socket.create_connection(("127.0.0.1", int(os.environ.get("SALON_PORT", "8030"))), timeout=5)
+        except OSError:
+            return self.send_error(502)
+        with distant:
+            lignes = [self.requestline] + [f"{k}: {v}" for k, v in self.headers.items() if k.lower() != "x-real-ip"]
+            distant.sendall(("\r\n".join(lignes) + "\r\n\r\n").encode("latin-1"))
+            distant.settimeout(None)
+            paire = {self.connection: distant, distant: self.connection}
+            try:
+                while True:
+                    for s in select.select(list(paire), [], [])[0]:
+                        data = s.recv(65536)
+                        if not data:
+                            return
+                        paire[s].sendall(data)
+            except OSError:
+                pass
+
     def do_GET(self):
+        if self.path.split("?")[0] == "/api/salon":
+            return self.salon()
         if self.path.startswith("/api/"):
             return self.api()
         super().do_GET()

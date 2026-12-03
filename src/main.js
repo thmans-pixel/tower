@@ -16,6 +16,7 @@ import { filtrerMutateurs } from './data/mutateurs.js';
 import { scoreInfini } from './sim/partie.js';
 import { HallUi } from './ui/hall.js';
 import { EditeurUi } from './ui/editeur.js';
+import { SalonUi } from './ui/salon.js';
 import { CourseUi } from './ui/course.js';
 import { nouvellePartieCourse } from './sim/course.js';
 import { charger, enregistrer, effacer, chargerReglages, chargerReglagesTours } from './ui/sauvegarde.js';
@@ -139,6 +140,13 @@ const interfaceJeu = new Interface({
 
 // Hall of fame (spec 018) : seul src/ui/hall.js parle au réseau.
 const hallUi = new HallUi({
+  progression: () => progression,
+  retenir: (changements) => { Object.assign(progression, changements); enregistrer(progression); },
+  son: (nom) => son.jouer(nom),
+});
+
+// Jouer à deux (spec 027) : src/ui/salon.js parle au serveur de salons.
+new SalonUi({
   progression: () => progression,
   retenir: (changements) => { Object.assign(progression, changements); enregistrer(progression); },
   son: (nom) => son.jouer(nom),

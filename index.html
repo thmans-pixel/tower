@@ -73,6 +73,7 @@
     <h1>Les Tours du Royaume</h1>
     <p class="accroche">Les créatures sortent de la grotte. Bâtissez vos tours le long du chemin et tenez le château jusqu'à la dernière vague.</p>
     <button id="b-jouer" class="grand">Jouer</button>
+    <button id="b-deux" class="petit">Jouer à deux</button>
     <button id="b-hall" class="petit">Hall of fame</button>
     <p id="version" class="version">Version locale</p>
     <p class="credits">Musiques : interprétations générées avec Google Lyria 3.5 d'après <i>Les Quatre Saisons</i> d'Antonio Vivaldi (domaine public).</p>
@@ -153,6 +154,42 @@
       <button id="b-rejouer" class="grand">Rejouer</button>
       <button id="b-fin-cartes" class="petit">Cartes</button>
     </div>
+  </div>
+</div>
+
+<div id="deux" class="voile" hidden>
+  <div class="carton transfert">
+    <h2>Jouer à deux</h2>
+    <p class="alea-note">Deux joueurs, chacun sur son appareil. Pas de discussion : l’autre ne voit que votre pseudo.</p>
+    <div id="deux-age" hidden>
+      <p>Tu as moins de 15 ans ?</p>
+      <div class="rangee"><button id="b-deux-age-oui" class="grand">Oui, moins de 15 ans</button><button id="b-deux-age-non" class="petit">Non, 15 ans ou plus</button></div>
+    </div>
+    <div id="deux-entree">
+      <label class="etiquette" for="deux-pseudo">Pseudo (3 à 16 caractères)</label>
+      <div class="alea-numero"><input id="deux-pseudo" autocomplete="off" spellcheck="false" maxlength="16"><button id="b-deux-autre-pseudo" class="petit">Un autre</button></div>
+      <p id="deux-enfant" class="alea-note">Ni vrai prénom, ni nom, ni école, ni ville. Demande à un parent avant de jouer à deux.</p>
+      <div class="rangee"><button id="b-deux-creer" class="grand">Créer une partie</button></div>
+      <label class="etiquette" for="deux-code">Rejoindre avec un code</label>
+      <div class="alea-numero"><input id="deux-code" placeholder="4 lettres" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="4"><button id="b-deux-rejoindre" class="petit">Rejoindre</button></div>
+    </div>
+    <div id="deux-ouvert" hidden>
+      <div class="etiquette">Code de la partie</div>
+      <p id="deux-code-salon" class="code-salon"></p>
+      <p class="alea-note">Donnez ce code à la personne avec qui vous voulez jouer, et à elle seule.</p>
+      <div id="deux-demande" hidden>
+        <p id="deux-demande-texte" class="nouveau" aria-live="polite"></p>
+        <p id="deux-prudence" class="alea-note">Tu connais cette personne ? Lui as-tu donné le code ? Sinon, refuse. Demande à un parent.</p>
+        <div class="rangee"><button id="b-deux-refuser" class="grand">Refuser</button><button id="b-deux-accepter" class="grand">Accepter</button></div>
+      </div>
+    </div>
+    <p id="deux-attente" hidden>Demande envoyée : on attend l’accord du créateur de la partie.</p>
+    <div id="deux-ensemble" hidden>
+      <p id="deux-avec" class="nouveau"></p>
+      <p class="alea-note">La partie à deux arrive à la prochaine mise à jour.</p>
+    </div>
+    <p id="deux-message" class="alea-note" aria-live="polite"></p>
+    <div class="rangee"><button id="b-deux-fermer" class="petit">Fermer</button></div>
   </div>
 </div>
 

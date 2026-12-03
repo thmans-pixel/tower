@@ -21,6 +21,7 @@ base ; il exige l'en-tête X-Jeton-Admin (fichier admin.jeton à côté de la ba
 Variables : HALL_DB (défaut /var/lib/tower/hall/hall.db), HALL_PORT (défaut 8029), HALL_JETON (défaut admin.jeton à côté de la base).
 """
 import hmac
+import ipaddress
 import json
 import os
 import re
@@ -118,6 +119,7 @@ def sans_accent(texte):
 
 
 NOMS_PROPRES = None
+NOMS_REDUITS = None
 
 
 def reduire(t):
@@ -132,6 +134,13 @@ def noms_propres():
     return NOMS_PROPRES
 
 
+def noms_reduits():
+    global NOMS_REDUITS
+    if NOMS_REDUITS is None:
+        NOMS_REDUITS = {reduire(n) for n in noms_propres()}
+    return NOMS_REDUITS
+
+
 def contient_nom(p):
     """Un prénom ou un nom de la liste se cache-t-il dans le pseudo ?
     1. mot à mot : séparés par espaces, tirets, chiffres ou majuscules internes (« LeoGamer » = Leo + Gamer, « Arthur26 ») ;
@@ -142,7 +151,7 @@ def contient_nom(p):
     exceptions = REGLES['exceptionsNoms']
     decoupe = re.sub(r'(?<=[a-zß-ÿ])(?=[A-ZÀ-ß])', ' ', p)
     mots = [sans_accent(m) for m in re.split(r'[^A-Za-zÀ-ÿ]+', decoupe) if m]
-    if any(m in liste or reduire(m) in {reduire(n) for n in liste} for m in mots):
+    if any(m in liste or reduire(m) in noms_reduits() for m in mots):
         return True
     colles = {''.join(mots), re.sub(r'[^a-z]', '', normaliser(p))}
     for colle in list(colles):
@@ -293,6 +302,15 @@ def verifier_envoi(p, aujourdhui=None):
 
 
 # ---------- limite d'envois (mémoire seulement) ----------
+
+def cle_adresse(ip):
+    """La clé des limites : l'adresse IPv4, ou le préfixe /64 en IPv6 (tout un foyer), quelle que soit son écriture."""
+    if ':' not in ip:
+        return ip
+    try:
+        return str(ipaddress.ip_network(f'{ip}/64', strict=False))
+    except ValueError:
+        return ip
 
 class Limite:
     def __init__(self, envois, secondes):
@@ -512,9 +530,7 @@ def fabriquer_gestionnaire(hall):
             ip = self.client_address[0]
             if ip == '127.0.0.1':  # nginx : c'est lui qui connaît le vrai visiteur
                 ip = self.headers.get('X-Real-IP', ip)[:64]
-            if ':' in ip:   # IPv6 : tout un foyer partage un préfixe /64
-                ip = ':'.join(ip.split(':')[:4])
-            return ip
+            return cle_adresse(ip)
 
         def traiter(self, f):
             try:
