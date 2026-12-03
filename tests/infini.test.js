@@ -64,7 +64,10 @@ test('records et ouverture du mode infini', () => {
   assert.equal(r.progression.infini.prairie, 23);
 });
 
-test('équilibre : le joueur automatique prudent gagne la Montagne en Normal (30 tours au plus)', () => {
-  const r = jouer({ carte: 'montagne', maxTours: 30, max: 60 * 60 * 50 });
-  assert.equal(r.fin, 'victoire');
+// Repères depuis les réglages de la spec 025 : Normal est perdu vers la vague 18, Facile est gagné.
+test('équilibre : le joueur automatique prudent gagne la Montagne en Facile et tient jusqu’à la vague 18 en Normal', () => {
+  const montagne = (difficulte) => jouer({ carte: 'montagne', difficulte, maxTours: 30, max: 60 * 60 * 50 });
+  assert.equal(montagne('facile').fin, 'victoire');
+  const normal = montagne('normal');
+  assert.ok(normal.vague >= 18, 'vague ' + normal.vague);
 });

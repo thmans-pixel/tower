@@ -12,3 +12,5 @@ export const COMPENSATION_OR = 0.78;  // or des monstres et bonus de fin de vagu
 export const PRIME_TOUR = 0.25;       // part de l'or de la vague versée à la meilleure tour
 export const REVENTE = 0.7;       // part du prix rendue à la vente
 export const ECART_GROUPES = 1.2; // secondes entre deux groupes d'une même vague
+// Garnison (spec 026) : hors combat, ses soldats debout récupèrent cette part des PV du groupe par seconde.
+export const SOIN_GARNISON = 0.1;

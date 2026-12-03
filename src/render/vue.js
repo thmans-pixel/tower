@@ -240,6 +240,7 @@ export class Vue {
           this.eclater(e.x, e.y, '#ff6a2b', 14); this.eclater(e.x, e.y, '#6b4423', 8); this.secousse = 0.25;
           break;
         case 'renforts': this.eclater(e.x, e.y + 6, '#c9a46a', 12); this.texte(e.x, e.y - 34, 'Renforts !', '#8fc0ff'); break;
+        case 'garnison': this.eclater(e.x, e.y + 6, '#c9a46a', 12); if (e.releve) this.texte(e.x, e.y - 34, 'Relève !', '#8fc0ff'); break;
         case 'ecrases': this.eclater(e.x, e.y, '#3a6fc4', 12); this.texte(e.x, e.y - 30, 'Écrasés !', '#ff8a7a'); break;
         case 'finRenforts': if (!e.tombes) this.eclater(e.x, e.y, '#8fc0ff', 6); break;
         case 'pose': this.animTours.set(e.tour, { genre: 'pose', t: 0 }); break;

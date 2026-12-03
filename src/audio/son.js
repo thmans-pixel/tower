@@ -162,6 +162,7 @@ export class Son {
         case 'rugissement': this.ton('sawtooth', 95, 45, 0.8, 0.1, 0, 0.05); this.souffle(0.7, 0.12, 500, 'lowpass', 200, 1, 0, 0.08); break;
         case 'meteores': this.souffle(0.9, 0.06, 3000, 'bandpass', 300, 2); break;   // sifflement de chute
         case 'impactMeteore': this.souffle(0.5, 0.2, 600, 'lowpass', 100); this.ton('sine', 90, 32, 0.45, 0.16); break;
+        case 'garnison':
         case 'renforts': [392, 523, 659, 784].forEach((f, i) => this.ton('square', f, f, 0.12, 0.03, i * 0.1, 0.01)); break;
         case 'ecrases': this.souffle(0.3, 0.12, 900, 'lowpass', 200); break;
         case 'victoire': [523, 659, 784, 1046, 784, 1046].forEach((f, i) => this.cloche(f, 0.6, 0.04, i * 0.14)); break;

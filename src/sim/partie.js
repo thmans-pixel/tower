@@ -1,7 +1,7 @@
 // Déroulement d'une partie : vagues, déplacements, tirs, or et vies. Aucune dépendance au navigateur.
 // L'affichage et le son lisent l'état et vident `etat.evenements` ; ils ne le modifient jamais directement :
 // toute action du joueur passe par les commandes exportées (poser, ameliorer, vendre, cibler, appelerVague).
-import { T, W, H, DT, COMPTE_VAGUE, BONUS_AVANCE, REVENTE, ECART_GROUPES, COMPENSATION_OR, PRIME_TOUR } from './const.js';
+import { T, W, H, DT, COMPTE_VAGUE, BONUS_AVANCE, REVENTE, ECART_GROUPES, COMPENSATION_OR, PRIME_TOUR, SOIN_GARNISON } from './const.js';
 import { CARTES } from '../data/cartes.js';
 import { TOURS, CIBLAGES, statsTour, prixDirect } from '../data/tours.js';
 import { ENNEMIS, multPV, VOIENT_INVISIBLE } from '../data/ennemis.js';
@@ -671,6 +671,8 @@ function pouvoirsJoueur(s, dt) {
     const tourG = g.tour ? s.tours.find((x) => x.id === g.tour) : null;
     if (bloques.length && soldats > 0) { g.coup = 0.2; blesser(s, bloques[0], g.dpsS * soldats * dt, 'physique', tourG, 0, true); }
     else if (g.coup > 0) g.coup -= dt;
+    // Garnison hors combat : les soldats encore debout se soignent ; un soldat tombé ne revient qu'avec un nouveau groupe.
+    if (g.tour && !bloques.length && g.pv > 0) g.pv = Math.min(g.pvMax, Math.ceil(g.pv / g.pvS - 1e-9) * g.pvS, g.pv + SOIN_GARNISON * g.pvMax * dt);
     if (g.t <= 0 || g.pv <= 0) {
       s.renforts.splice(i, 1);
       for (const e of s.ennemis) if (e.bloque === g.id) e.bloque = null;
@@ -747,7 +749,8 @@ function garnisons(s, dt) {
       g = { id: s.prochainId++, tour: t.id, x: t.x, y: t.y, ds: {}, pv: n.soldats * n.pv, pvMax: n.soldats * n.pv, t: Infinity, coup: 0 };
       if (!poster(s, t, g)) continue;
       s.renforts.push(g);
-      ev(s, 'renforts', { x: g.x, y: g.y });
+      ev(s, 'garnison', { x: g.x, y: g.y, releve: t.relais !== undefined });   // relève : après la chute du groupe précédent
+      delete t.relais;
     }
     const max = n.soldats * n.pv;
     if (max !== g.pvMax) { g.pv += max - g.pvMax; g.pvMax = max; }   // amélioration : les soldats gagnent les PV en plus
@@ -766,7 +769,7 @@ export function deplacerSoldats(s, id, c, r) {
   if (!a) return { ok: false, raison: 'place' };
   t.poste = { x: a.pos.x, y: a.pos.y };
   const g = s.renforts.find((x) => x.tour === t.id);
-  if (g) { poster(s, t, g); ev(s, 'renforts', { x: g.x, y: g.y }); }
+  if (g) { poster(s, t, g); ev(s, 'garnison', { x: g.x, y: g.y, releve: false }); }
   return { ok: true };
 }
 
