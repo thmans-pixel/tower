@@ -273,7 +273,7 @@ export class Vue {
         case 'venteMur': this.poussiere(e.x, e.y + 14, 5); this.texte(e.x, e.y - 18, '+' + e.or, '#f2c14e'); break;
         case 'prevusAppliques': this.bandeau = { texte: 'Travaux terminés', sous: 'Le labyrinthe est à jour', t: 0, vie: 1.6 }; break;
         case 'fuite': this.secousse = 0.25; this.texte((this.carte.chateau.c + 0.5) * T, this.carte.chateau.r * T + 20, '−' + e.vies + ' ♥', '#ff6b5a'); break;
-        case 'vague': this.bandeau = { texte: 'Vague ' + e.vague, sous: '', t: 0, vie: 2 }; break;
+        case 'vague': this.bandeau = { texte: (e.manche ? 'Manche ' : 'Vague ') + e.vague, sous: '', t: 0, vie: 2 }; break;
         case 'tpUse':
           this.bandeau = { texte: 'Téléporteur usé', sous: 'Il ne téléporte plus : le trajet est recalculé', t: 0, vie: 2.2 };
           this.anneaux.push({ x: e.x, y: e.y, r: 4, max: 36, vie: 0.6, t: 0, col: '160,160,170' }, { x: e.x2, y: e.y2, r: 4, max: 36, vie: 0.6, t: 0, col: '160,160,170' });
@@ -286,7 +286,7 @@ export class Vue {
         case 'revenuTresor':
           this.texte(e.x, e.y - 40, '+' + e.or + ' or', '#f2c14e'); this.eclater(e.x, e.y - 30, '#f2c14e', 8); this.eclater(e.x, e.y - 30, '#fff1a8', 4);
           break;
-        case 'finVague': this.bandeau = { texte: 'Vague ' + e.vague + ' terminée', sous: e.or ? '+' + e.or + ' or' : '', t: 0, vie: 1.8 }; break;
+        case 'finVague': this.bandeau = { texte: (e.manche ? 'Manche ' : 'Vague ') + e.vague + ' terminée', sous: e.or ? '+' + e.or + ' or' : '', t: 0, vie: 1.8 }; break;
         case 'bonusAppel': this.texte(W - 120, H - 30, '+' + e.or + ' or', '#f2c14e'); break;
         default:
       }

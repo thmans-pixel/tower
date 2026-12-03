@@ -14,13 +14,19 @@ function couverture(s, c, r, portee) {
   return n;
 }
 
-export function jouer({ mutateurs = [], carte = 'prairie', difficulte = 'normal', maxTours = 20, plan = ['archers', 'archers', 'mage', 'canon', 'givre', 'mage', 'baliste', 'tempete'], presse = false, max = 60 * 60 * 30 } = {}) {
-  const s = nouvellePartie(carte, difficulte, { mutateurs });
+export function jouer({ bossRush = false, mutateurs = [], carte = 'prairie', difficulte = 'normal', maxTours = 20, plan = ['archers', 'archers', 'mage', 'canon', 'givre', 'mage', 'baliste', 'tempete'], presse = false, max = 60 * 60 * 30 } = {}) {
+  const s = nouvellePartie(carte, difficulte, { mutateurs, bossRush });
   const places = [];
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (peutPoser(s, c, r)) places.push([c, r, couverture(s, c, r, 125)]);
   places.sort((a, b) => b[2] - a[2]);
   let k = 0;
   const journal = [];   // vies au lancement de chaque vague
+  // Boss rush : le gros or de départ se dépense avant d'appeler la première manche, comme le ferait un joueur.
+  while (bossRush && s.or >= TOURS[plan[k % plan.length]].prix) {
+    const p = places.find(([c, r]) => peutPoser(s, c, r));
+    if (!p || !poser(s, plan[k % plan.length], p[0], p[1]).ok) break;
+    k++;
+  }
   appelerVague(s);
   for (let i = 0; i < max && !s.fin; i++) {
     if (i % 30 === 0) {

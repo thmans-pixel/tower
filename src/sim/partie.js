@@ -11,6 +11,7 @@ import { appliquerTalents, pointsLibres, etoiles } from './talents.js';
 import { DIFFICULTES, estPrestige } from '../data/difficultes.js';
 import { genererVague } from '../data/vagues.js';
 import { LABYRINTHE } from '../data/labyrinthe.js';
+import { BOSS_RUSH } from '../data/bossrush.js';
 import { MUTATEURS, filtrerMutateurs, bonusMutateurs } from '../data/mutateurs.js';
 import { construireCarte, positionSur, centre, LIBRE, CHEMIN } from './carte.js';
 import { genererLabyrinthe, carteLabyrinthe, majChemin, cheminLabyrinthe, passageAPied, trajetDeChemin, zoneMonstre, zoneTour, cle } from './labyrinthe.js';
@@ -21,6 +22,7 @@ import { genererLabyrinthe, carteLabyrinthe, majChemin, cheminLabyrinthe, passag
  * `options.mutateurs` : noms de src/data/mutateurs.js (spec 026, lot 5) ; ignorés en labyrinthe et en mode infini.
  * `options.tours` : sortes permises (défi de la semaine, lot 6) ; les autres sont refusées par `poser`.
  * `options.course` (labyrinthe, lot 7) : course de `LABYRINTHE.vaguesCourse` vagues, que l'objectif des vies ne termine pas.
+ * `options.bossRush` (lot 8) : `BOSS_RUSH.manches` manches à Ogres sur la Prairie, le Désert ou la Montagne.
  */
 export function nouvellePartie(idCarte = 'prairie', difficulte = 'normal', options = {}) {
   // Une carte de la campagne par son nom, ou une carte aléatoire déjà décrite (src/sim/generateur.js).
@@ -31,12 +33,15 @@ export function nouvellePartie(idCarte = 'prairie', difficulte = 'normal', optio
   const diff = DIFFICULTES[difficulte];
   if (!diff) throw new Error('Difficulté inconnue : ' + difficulte);
   const course = maze && !!options.course;
+  const rush = !!options.bossRush;
+  if (rush && (typeof idCarte !== 'string' || !BOSS_RUSH.graines[idCarte])) throw new Error('Pas de boss rush sur cette carte');
   const s = {
-    difficulte, multNombre: diff.nombre || 1, multGain: diff.gain || 1, multPV: diff.pv * (maze ? LABYRINTHE.multPV : 1), pvParVague: def.pvParVague || 0, compteVague: diff.compte, multVitesse: def.vitesse || 1,
+    difficulte, multNombre: diff.nombre || 1, multGain: diff.gain || 1, multPV: diff.pv * (maze ? LABYRINTHE.multPV : 1), pvParVague: def.pvParVague || 0, compteVague: rush ? BOSS_RUSH.compte : diff.compte, multVitesse: def.vitesse || 1,
     carte: maze ? carteMaze : construireCarte(def),
     labyrinthe: maze ? { objectif: LABYRINTHE.objectif, murs: carteMaze.murs, prevus: [], popMax: carteMaze.lab.popMax, tpPris: new Set() } : null,
-    or: Math.round(def.orDepart * diff.or), vies: diff.vies, viesDepart: diff.vies,
-    vague: 0, nbVagues: course ? LABYRINTHE.vaguesCourse : options.infini || maze ? Infinity : def.vagues.length, infini: !!options.infini,
+    or: Math.round(def.orDepart * diff.or * (rush ? BOSS_RUSH.or : 1)), vies: diff.vies, viesDepart: diff.vies,
+    vague: 0, nbVagues: course ? LABYRINTHE.vaguesCourse : rush ? BOSS_RUSH.manches : options.infini || maze ? Infinity : def.vagues.length, infini: !!options.infini && !rush,
+    bossRush: rush,
     temps: 0,
     tours: [], ennemis: [], projectiles: [],
     lancement: null,          // vague en train d'arriver : { vague, file: [{ sorte, a }], t }
@@ -61,7 +66,7 @@ export function nouvellePartie(idCarte = 'prairie', difficulte = 'normal', optio
     prochainId: 1,
     evenements: [],
   };
-  appliquerMutateurs(s, maze || s.infini ? [] : filtrerMutateurs(options.mutateurs), def, diff);
+  appliquerMutateurs(s, maze || s.infini || rush ? [] : filtrerMutateurs(options.mutateurs), def, diff);
   if (maze) recalculerChemin(s);
   return s;
 }
@@ -396,7 +401,7 @@ export function appelerVague(s) {
   s.lancement = { vague: s.vague, file, t: 0 };
   s.vivants[s.vague] = 0;
   s.compte = null;
-  ev(s, 'vague', { vague: s.vague });
+  ev(s, 'vague', { vague: s.vague, manche: s.bossRush });
   return { ok: true, bonus };
 }
 
@@ -407,13 +412,22 @@ const effectifDe = (s, sorte, nombre) => (s.multNombre > 1 && !ENNEMIS[sorte].bo
 function vagueN(s, n) {
   if (s.labyrinthe) return genererVague(s.carte.def.graine, n, LABYRINTHE.tailleVagues);
   if (s.infini) return genererVague(s.carte.def.graine, n);
+  if (s.bossRush) return manche(s.carte.def.id, n);
   const v = s.carte.def.vagues[n - 1];
   if (!v || !s.bossTous || n % s.bossTous) return v;
   const milieu = Math.floor(v.length / 2);   // mutateur : un Ogre en plus, au milieu de la vague
   return [...v.slice(0, milieu), ['ogre', 1, 2], ...v.slice(milieu)];
 }
 
-/** Score du mode infini : nombre de vagues entièrement repoussées (lancées, et plus aucun de leurs ennemis). */
+/** Boss rush : l'escorte (sans l'Ogre des vagues générées), et les Ogres de la manche au milieu. */
+function manche(carte, n) {
+  const { base, pas, taille } = BOSS_RUSH.escorte;
+  const escorte = genererVague(BOSS_RUSH.graines[carte], base + pas * n, taille).filter((g) => g[0] !== 'ogre');
+  const milieu = Math.ceil(escorte.length / 2);
+  return [...escorte.slice(0, milieu), ['ogre', BOSS_RUSH.ogres[n] || 1, 4], ...escorte.slice(milieu)];
+}
+
+/** Score du mode infini (et du boss rush) : nombre de vagues entièrement repoussées (lancées, et plus aucun de leurs ennemis). */
 export function scoreInfini(s) {
   let n = 0;
   while (s.payees[n + 1]) n++;
@@ -488,7 +502,8 @@ export const trajetDe = (s, e) => (e.vol ? s.carte.vols : s.carte.sols)[e.route 
 
 function apparaitre(s, sorte, vague, distance = 0, route = null) {
   const d = ENNEMIS[sorte];
-  const m = multPV(vague) * s.multPV * (1 + s.pvParVague * (vague - 1));
+  const m = s.bossRush && d.boss ? s.multPV * (1 + BOSS_RUSH.pvOgre * vague)
+    : multPV(vague) * s.multPV * (1 + s.pvParVague * (vague - 1));
   // Sur une carte à plusieurs entrées, les ennemis partent de chacune à tour de rôle.
   if (route === null) { route = s.routeSuivante % s.carte.sols.length; s.routeSuivante++; }
   const tr = (d.vol ? s.carte.vols : s.carte.sols)[route];
@@ -1269,7 +1284,7 @@ function bilanVagues(s) {
     s.payees[v] = true;
     const bonus = orCompense(s, 15 + 4 * v);
     s.or += bonus; s.orGagne += bonus;
-    ev(s, 'finVague', { vague: v, or: bonus });
+    ev(s, 'finVague', { vague: v, or: bonus, manche: s.bossRush });
     const meilleure = tourDeLaVague(s, v);
     if (meilleure) {
       const prime = Math.ceil(((s.orVague[v] || 0) + bonus) * PRIME_TOUR);

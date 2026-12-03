@@ -1,5 +1,6 @@
 // Barres, panneau de tour, écrans : tout le texte à l'écran. Ne touche pas à l'état : les boutons appellent les
 // fonctions passées par main.js.
+import { BOSS_RUSH } from '../data/bossrush.js';
 import { TOURS, ORDRE_TOURS, CIBLAGES, statsTour, prixDirect } from '../data/tours.js';
 import { ENNEMIS, VOIENT_INVISIBLE } from '../data/ennemis.js';
 import { T, W, COLS, ROWS } from '../sim/const.js';
@@ -73,6 +74,11 @@ const rangDe = (s, t) => classement(s).find((x) => x.id === t.id).rang;
 function recordMutateurs(prog, carte, difficulte, choisis) {
   const n = ((prog.mutateurs || {})[cleMutateurs(carte)] || {})[difficulte];
   return n || choisis.length ? `<span class="record">Record mutateurs : ${n || 'aucun'}</span>` : '';
+}
+
+function recordBossRush(prog, carte, difficulte) {
+  const x = ((prog.bossRush || {})[carte] || {})[difficulte];
+  return `<span class="record">Record : ${x ? `${x.manches} manche${x.manches > 1 ? 's' : ''}${x.vies ? ` · ${x.vies} vies` : ''}` : 'aucun'}</span>`;
 }
 
 export class Interface {
@@ -293,16 +299,16 @@ export class Interface {
   }
 
   /** Écran des cartes : difficulté, puis une carte par case, avec ses étoiles ou son cadenas. */
-  /** `mode` : 'campagne', 'aleatoire' ou 'infini' ; `alea` : réglages et vignette de la carte aléatoire. */
+  /** `mode` : 'campagne', 'aleatoire', 'infini' ou 'bossrush' ; `alea` : réglages et vignette de la carte aléatoire. */
   listeCartes(cartes, vignette, prog, mode = 'campagne', alea = null, laby = null, mutateurs = [], defi = null) {
     this.listeMutateurs(mode, mutateurs);
     const diff = prog.difficulte;
     $('case-enfant').checked = !!prog.enfant;
-    const infini = mode === 'infini';
+    const infini = mode === 'infini', rush = mode === 'bossrush';
     const modes = $('choix-mode');
     const offerts = [['campagne', 'Campagne', 'cartes à gagner'],
       ...(aleatoireOuvert(prog) ? [['aleatoire', 'Carte aléatoire', 'un chemin neuf'], ['defi', 'Défi de la semaine', 'le même pour tous']] : []),
-      ...(prog.infiniOuvert ? [['infini', 'Mode infini', 'vagues sans fin']] : []),
+      ...(prog.infiniOuvert ? [['infini', 'Mode infini', 'vagues sans fin'], ['bossrush', 'Boss rush', `${BOSS_RUSH.manches} manches d’Ogres`]] : []),
       ['labyrinthe', 'Labyrinthe', 'votre parcours']];
     modes.hidden = offerts.length < 2;
     modes.innerHTML = offerts.map(([m, nom, sous]) =>
@@ -325,7 +331,7 @@ export class Interface {
     const etoiles = (n) => '<span class="etoiles">' + [1, 2, 3].map((i) => (i <= n ? '★' : '<span class="eteinte">★</span>')).join('') + '</span>';
     for (const id of ORDRE_CARTES) {
       const c = cartes[id];
-      const ouverte = infini ? infiniJouable(prog, id) : estDebloquee(prog, id);
+      const ouverte = infini || rush ? infiniJouable(prog, id) : estDebloquee(prog, id);
       const jouable = ouverte && c.ouverte;
       const b = document.createElement('button');
       b.className = 'carte-choix';
@@ -333,10 +339,10 @@ export class Interface {
       if (jouable && vignette) { const v = vignette(id); if (v) b.appendChild(v); }
       else b.insertAdjacentHTML('beforeend', `<div class="vide">${ouverte ? 'Bientôt' : 'Verrouillée'}</div>`);
       const texte = !c.ouverte ? 'Carte à venir.'
-        : !ouverte ? (infini ? 'Gagnez cette carte pour y jouer sans fin.' : 'Gagnez la carte précédente pour l’ouvrir.')
-          : infini ? 'Des vagues sans fin, de plus en plus fortes.' : `${c.resume} ${c.vagues.length} vagues.`;
-      const note = !jouable ? '' : infini ? `<span class="record">Record : ${prog.infini[id] ? prog.infini[id] + ' vagues' : 'aucun'}</span>` : etoiles(meilleuresEtoiles(prog, id, diff));
-      const mut = jouable && !infini ? recordMutateurs(prog, id, diff, mutateurs) : '';
+        : !ouverte ? (infini || rush ? 'Gagnez cette carte pour l’ouvrir ici.' : 'Gagnez la carte précédente pour l’ouvrir.')
+          : infini ? 'Des vagues sans fin, de plus en plus fortes.' : rush ? `${BOSS_RUSH.manches} manches, au moins un Ogre à chacune. Or de départ × ${BOSS_RUSH.or}.` : `${c.resume} ${c.vagues.length} vagues.`;
+      const note = !jouable ? '' : rush ? recordBossRush(prog, id, diff) : infini ? `<span class="record">Record : ${prog.infini[id] ? prog.infini[id] + ' vagues' : 'aucun'}</span>` : etoiles(meilleuresEtoiles(prog, id, diff));
+      const mut = jouable && !infini && !rush ? recordMutateurs(prog, id, diff, mutateurs) : '';
       b.insertAdjacentHTML('beforeend', `<b>${c.nom}</b>${note}${mut}<span>${texte}</span>`);
       if (jouable) b.onclick = () => this.a.carte(id);
       zone.appendChild(b);
@@ -486,9 +492,9 @@ export class Interface {
 
   /** `bilan` : { etoiles, nouvelles: [noms de cartes], infini } — ce que la partie a débloqué. */
   fin(s, bilan = {}) {
-    $('fin-titre').textContent = s.fin === 'victoire' ? (s.courseLaby ? 'Course terminée !' : 'Victoire !') : s.labyrinthe ? 'Plus de vies…' : s.infini ? 'Fin de la partie sans fin' : 'Le château est tombé';
+    $('fin-titre').textContent = s.fin === 'victoire' ? (s.courseLaby ? 'Course terminée !' : s.bossRush ? 'Boss rush réussi !' : 'Victoire !') : s.labyrinthe ? 'Plus de vies…' : s.infini ? 'Fin de la partie sans fin' : 'Le château est tombé';
     const et = $('fin-etoiles');
-    et.hidden = s.fin !== 'victoire' || !!s.labyrinthe || !!s.defi;
+    et.hidden = s.fin !== 'victoire' || !!s.labyrinthe || !!s.defi || s.bossRush;
     et.innerHTML = [1, 2, 3].map((i) => (i <= (bilan.etoiles || 0) ? '★' : '<span class="eteinte">★</span>')).join('');
     const msg = [...(bilan.nouvelles || []).map((n) => `Nouvelle carte : ${n} !`), ...(bilan.infini ? ['Mode infini débloqué !'] : []),
       ...(bilan.record ? ['Nouveau record !'] : [])];
@@ -498,7 +504,7 @@ export class Interface {
       ['Difficulté', DIFFICULTES[s.difficulte]?.nom || ''],
       ...(s.defi ? [['Défi', `semaine ${Number(s.defi.slice(6))}`], ['Score', nb(scoreDefi(s))]] : s.carte.def.aleatoire ? [['Carte', `n° ${s.carte.def.aleatoire.graine}`]] : []),
       ...(s.carte.def.dessinee ? [['Carte', 'créée à la main']] : []),
-      s.labyrinthe ? ['Vagues jouées', s.courseLaby ? `${s.vague} / ${s.nbVagues}` : String(s.vague)] : s.infini ? ['Vagues repoussées', String(scoreInfini(s))] : ['Vague atteinte', `${s.vague} / ${s.nbVagues}`],
+      s.labyrinthe ? ['Vagues jouées', s.courseLaby ? `${s.vague} / ${s.nbVagues}` : String(s.vague)] : s.bossRush ? ['Manches repoussées', `${scoreInfini(s)} / ${s.nbVagues}`] : s.infini ? ['Vagues repoussées', String(scoreInfini(s))] : ['Vague atteinte', `${s.vague} / ${s.nbVagues}`],
       s.labyrinthe ? ['Vies', s.courseLaby ? String(s.vies) : `${s.vies} / ${s.labyrinthe.objectif}`] : ['Vies restantes', `${s.vies} / ${s.viesDepart}`],
       [s.labyrinthe ? 'Mises à terre' : 'Ennemis abattus', nb(s.abattus)],
       ['Or gagné', nb(s.orGagne)],
@@ -557,12 +563,14 @@ export class Interface {
     else if (s.vague >= s.nbVagues) texte = 'Dernière vague !';
     else if (s.compte === null) texte = `Vague ${s.vague} terminée`;
     else texte = `Vague ${s.vague + 1} dans ${Math.ceil(s.compte)} s · appeler ${s.budgetFixe ? 'maintenant' : `+${bonusAppel(s)} or`}`;
+    if (s.bossRush) texte = texte.replace('la vague', 'la manche').replace('Vague', 'Manche').replace('Dernière vague', 'Dernière manche');
     this.majChamp('appel', texte);
+    this.majChamp('titre-vague', s.bossRush ? 'Manche' : 'Vague');
     appel.disabled = !peutAppeler(s);
     appel.classList.toggle('attente', attente);
 
     const prochaine = s.vague + 1;
-    const cleApercu = prochaine + '|' + s.carte.def.id + '|' + s.carte.def.graine + '|' + !!s.infini + '|' + s.mutateurs.join();   // la partie change : l'aperçu aussi
+    const cleApercu = prochaine + '|' + s.carte.def.id + '|' + s.carte.def.graine + '|' + !!s.infini + '|' + s.bossRush + '|' + s.mutateurs.join();   // la partie change : l'aperçu aussi
     if (this.cache.apercu !== cleApercu) {
       this.cache.apercu = cleApercu;
       const comp = composition(s, prochaine);

@@ -307,7 +307,7 @@ Chacun se vérifie par un test automatique (`npm test`) ou une manipulation pré
     — *Test.*
 
 **Lot 8**
-32. [ ] Le boss rush enchaîne 10 manches avec 1, puis 2 (manche 5), puis 3 Ogres (manche 10), aux PV croissants ; le record
+32. [x] Le boss rush enchaîne 10 manches avec 1, puis 2 (manche 5), puis 3 Ogres (manche 10), aux PV croissants ; le record
     local est gardé. — *Test.*
 
 **Lot 9**
@@ -317,7 +317,7 @@ Chacun se vérifie par un test automatique (`npm test`) ou une manipulation pré
     jouer. — *Test + manipulation.*
 
 **Tous les lots**
-35. [ ] `npm test` passe ; aucun fichier de `src/sim/` n'importe l'affichage ni n'utilise `Math.random`. — *`npm test`, grep.*
+35. [x] `npm test` passe ; aucun fichier de `src/sim/` n'importe l'affichage ni n'utilise `Math.random`. — *`npm test`, grep.*
 
 ## Fichiers touchés (prévision)
 - `src/data/tours.js` — ciblages, nouvelles tours, pouvoirs de tour, `prixAmelioration` sans ultime.
@@ -525,3 +525,13 @@ Chromium sans écran (Playwright de `~/outils-captures`), 1280 × 900 et tailles
 - **Vérifié au navigateur** (1280 × 900 et téléphone en paysage) : course, code, lecture, bandeau en × 2, verdict.
 - **Pas vérifié** : un code passé entre deux appareils différents ; l'équilibre de la course de labyrinthe (15 vagues).
 
+### Lot 8 — Boss rush (2026-12-03)
+- **Fait** : `options.bossRush`, `src/data/bossrush.js`, onglet « Boss rush », record local `progression.bossRush`, rien au hall.
+  Tests : `tests/bossrush.test.js` (critère 32).
+- **Réglage** : or de départ **× 4** (et non × 2) : avec × 2, le joueur automatique perdait en Normal entre les manches 3 et 6.
+  Avec × 4 : Facile gagnée sans perdre de vie ; Normal perdue à la manche 10 sur la Prairie, gagnée avec 20 vies sur le Désert et
+  la Montagne ; Difficile perdue à la manche 3 (Prairie, Désert), gagnée sur la Montagne.
+- **Précisions** : le renfort de PV de l'Ogre remplace celui des vagues (il ne s'y ajoute pas) ; escorte = vague générée n° 3 + 2 × manche,
+  effectifs × 0,6, nouveaux ennemis compris ; ni mutateurs, ni étoiles, ni code de course ; record non porté par le code de transfert.
+- **Vérifié au navigateur** (1280 × 900 et téléphone en paysage) : onglet, partie, bandeaux « Manche », fin, record.
+- **Pas vérifié** : une partie entière jouée à la main ; la musique du boss à l'oreille.
