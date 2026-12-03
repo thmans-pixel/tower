@@ -19,6 +19,7 @@ import { genererLabyrinthe, carteLabyrinthe, majChemin, cheminLabyrinthe, passag
  * `options.infini` : mode infini (vagues générées sans fin, score = vagues terminées).
  * `idCarte === 'labyrinthe'` : mode labyrinthe (spec 016), terrain tiré de `options.graine`.
  * `options.mutateurs` : noms de src/data/mutateurs.js (spec 026, lot 5) ; ignorés en labyrinthe et en mode infini.
+ * `options.tours` : sortes permises (défi de la semaine, lot 6) ; les autres sont refusées par `poser`.
  */
 export function nouvellePartie(idCarte = 'prairie', difficulte = 'normal', options = {}) {
   // Une carte de la campagne par son nom, ou une carte aléatoire déjà décrite (src/sim/generateur.js).
@@ -42,6 +43,8 @@ export function nouvellePartie(idCarte = 'prairie', difficulte = 'normal', optio
     finies: {},               // vagues entièrement lancées
     payees: {},               // vagues dont le bonus de fin a été versé
     fin: null,                // 'victoire' ou 'defaite'
+    toursPermises: Array.isArray(options.tours) ? options.tours.filter((t) => TOURS[t]) : null,
+    defi: null,               // semaine du défi (« 2026-S49 »), posée par nouvellePartieDefi
     abattus: 0, orGagne: 0,
     orVague: {},              // or des monstres de chaque vague, tant que son bonus n'est pas versé
     vendues: [],              // tours vendues, gardées jusqu'à la fin des vagues où elles ont frappé
@@ -107,8 +110,12 @@ export function populationLabyrinthe(s) {
   return n;
 }
 
-/** Pourquoi on ne peut pas construire en (c, r) : 'place', 'population' (labyrinthe : plafond atteint), 'bouche' (labyrinthe : plus de passage), ou null. */
+/** La tour se pose-t-elle dans cette partie ? (défi de la semaine : 2 ou 3 sortes seulement) */
+export const tourPermise = (s, sorte) => !s.toursPermises || s.toursPermises.includes(sorte);
+
+/** Pourquoi on ne peut pas construire en (c, r) : 'interdite' (tour non permise), 'place', 'population' (labyrinthe : plafond atteint), 'bouche' (labyrinthe : plus de passage), ou null. */
 export function raisonPose(s, c, r, places = 1, sorte = null) {
+  if (sorte && sorte !== 'mur' && !tourPermise(s, sorte)) return 'interdite';
   if (!caseLibre(s, c, r)) return 'place';
   if (sorte === 'garnison' && !presDuChemin(s, c, r)) return 'chemin';   // spec 026 : à 2 cases ou moins du chemin
   if (!s.labyrinthe) return null;

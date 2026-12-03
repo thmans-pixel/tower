@@ -2,6 +2,7 @@
 // C'est le SEUL fichier du jeu qui fait des appels réseau (`fetch('/api/hall')`). Tout ce qui vient du serveur
 // (pseudos, valeurs) est mis dans la page avec textContent, jamais en HTML.
 import { scoreHall, pseudoEnfant, pseudoEnfantEnvoyable, pseudoValide } from '../sim/hall.js';
+import { semaineISO } from '../sim/defi.js';
 import { PSEUDO_MIN, PSEUDO_MAX } from '../data/pseudos.js';
 import { ORDRE_CARTES } from '../sim/progression.js';
 import { DIFFICULTES, ORDRE_DIFFICULTES, ORDRE_PRESTIGES } from '../data/difficultes.js';
@@ -19,11 +20,18 @@ export const CLASSEMENTS = {
   labyrinthe: { nom: 'Labyrinthe', unite: 'vagues (le moins est le mieux)', cartes: false, difficultes: true },
   infini: { nom: 'Mode infini', unite: 'vagues', cartes: true, difficultes: true },
   campagne: { nom: 'Campagne', unite: 'vies restantes', cartes: true, difficultes: true },
+  defi: { nom: 'Défi', unite: 'points', cartes: false, difficultes: false, semaines: true },
 };
 
 const nomCarte = (c) => (c === 'labyrinthe' ? 'Labyrinthe' : CARTES[c]?.nom || c);
 const ordinal = (n) => (n === 1 ? '1er' : `${n}e`);
 const gens = (enfant) => (enfant ? 'chez les enfants' : 'chez les adultes');
+/** La semaine d'il y a `recul` semaines (0 = en cours), d'après la date de l'appareil. */
+function semaineDe(recul) {
+  const d = new Date();
+  d.setDate(d.getDate() - 7 * recul);
+  return semaineISO(d.getFullYear(), d.getMonth() + 1, d.getDate());
+}
 
 /** Appel au service ; ne lève jamais : { ok, donnees } ou { ok: false, message, raison }. */
 async function appeler(url, options = {}) {
@@ -47,7 +55,7 @@ export class HallUi {
   /** `actions` : { progression(), retenir(changements), son(nom) } — main.js garde la progression. */
   constructor(actions) {
     this.a = actions;
-    this.vue = { classement: 'tour', carte: 'prairie', difficulte: 'normal', enfant: false };
+    this.vue = { classement: 'tour', carte: 'prairie', difficulte: 'normal', enfant: false, recul: 0 };
     this.envoi = null;   // { resultats, enfant, pseudoEnfant }
     this.demande = 0;
     $('b-hall').onclick = () => this.ouvrir();
@@ -88,7 +96,8 @@ export class HallUi {
     };
     boutons('hall-onglets', [[false, 'Adultes'], [true, 'Enfants']], v.enfant, 'enfant');
     boutons('hall-classements', Object.entries(CLASSEMENTS).map(([k, x]) => [k, x.nom]), v.classement, 'classement');
-    $('hall-cartes').hidden = !c.cartes;
+    $('hall-cartes').hidden = !c.cartes && !c.semaines;
+    if (c.semaines) boutons('hall-cartes', [[0, 'Cette semaine'], [1, 'Semaine dernière']], v.recul, 'recul');
     $('hall-difficultes').hidden = !c.difficultes;
     if (c.cartes) boutons('hall-cartes', ORDRE_CARTES.map((k) => [k, CARTES[k].nom]), v.carte, 'carte');
     if (c.difficultes) boutons('hall-difficultes', [...ORDRE_DIFFICULTES, ...ORDRE_PRESTIGES].map((k) => [k, DIFFICULTES[k].prestige ? 'P' + DIFFICULTES[k].prestige : DIFFICULTES[k].nom]), v.difficulte, 'difficulte');
@@ -103,6 +112,7 @@ export class HallUi {
     note.textContent = 'Chargement…';
     const q = new URLSearchParams({ classement: v.classement, enfant: v.enfant ? '1' : '0' });
     if (c.cartes) q.set('carte', v.carte);
+    if (c.semaines) q.set('carte', semaineDe(v.recul));
     if (c.difficultes) q.set('difficulte', v.difficulte);
     const r = await appeler(`${URL_HALL}?${q}`);
     if (demande !== this.demande) return;   // une réponse plus récente a pris le relais

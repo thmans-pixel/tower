@@ -1,11 +1,12 @@
 // Hall of fame (spec 018) : ce que la logique sait dire d'une partie finie, et les pseudos. Pur : aucun réseau.
 import { ANIMAUX, COULEURS, NOMBRE_MAX, formePseudo } from '../data/pseudos.js';
 import { scoreInfini, classement } from './partie.js';
+import { scoreDefi } from './defi.js';
 import { hasard } from './hasard.js';
 import { ORDRE_DIFFICULTES, estPrestige, reglagesModifies } from '../data/difficultes.js';
 import { reglagesToursModifies } from '../data/reglages-tours.js';
 
-export const CLASSEMENTS = ['tour', 'labyrinthe', 'infini', 'campagne'];
+export const CLASSEMENTS = ['tour', 'labyrinthe', 'infini', 'campagne', 'defi'];
 const CARTES_CLASSEES = ['prairie', 'desert', 'montagne'];
 
 /**
@@ -16,6 +17,11 @@ const CARTES_CLASSEES = ['prairie', 'desert', 'montagne'];
 export function scoreHall(s, idCarte) {
   if (!s || !s.fin) return [];
   if (reglagesModifies() || reglagesToursModifies()) return [];   // spec 025 : chiffres d'essai, rien ne part au hall
+  if (s.defi) {   // spec 026, lot 6 : le défi n'a que son classement, une liste par semaine
+    const v = scoreDefi(s);
+    return v >= 1 ? [{ classement: 'defi', carte: s.defi, valeur: v }] : [];
+  }
+  if (s.toursPermises) return [];
   if (s.mutateurs && s.mutateurs.length) return [];   // spec 026 : les mutateurs ont leur record sur l'appareil seulement
   if (!ORDRE_DIFFICULTES.includes(s.difficulte) && !estPrestige(s.difficulte)) return [];   // spec 023 : les prestiges sont classés
   const maze = !!s.labyrinthe;

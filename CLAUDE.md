@@ -132,6 +132,9 @@ effets et animations : `docs/specs/012-effets-et-animations.md` (lots A, B et C 
 - Ultimes (spec 023) : niveau 4 = `TOURS[sorte].ultimes[variante]` (`prixUltime`), lu par `statsTour` ; `prixAmelioration(t, s)` ne le propose qu'en prestige (`estPrestige(s.difficulte)`). Effets nouveaux dans `partie.js` : `critique`, `fragilise` (`e.fragile`), `gelBoss`/`gelZone`, `second` (`s.retards`), `brulure.propage`/`explose`, `rebond.nombre`, `execute`, `etourdirBoss`.
 - Spec 026 lot 1 : `CIBLAGES` = 8 modes (`choisirCible`, bonus +10 sur l'avancement pour volants/soigneurs/invisibles) ; synergies dans `partie.js` : Fracas (`impact`, canon ×2 si `e.gel > 0`), Surcharge (`eclair`, tempête sur `e.brule`), Flèches enchantées (`statsEffectives`, `magePres`, 2 cases) ; événements `fracas`, `surcharge`.
 - Spec 026 lot 2 : `sapeur` (`sape` : `t.hs` = secondes hors service, `tirer` saute la tour), `bouclier` (`blesser` : magie × 0,5 à 70 px), `voleur` (`deplacer` : `vole`) ; `RESERVE` de vagues.js contient les trois, `RESERVE_ANCIENNE` + `genererVague(..., reserve)` figent la Montagne (test `tests/donnees/vagues-montagne.json`).
+- Spec 026 lot 6 : défi de la semaine, tout déduit de la semaine ISO (`src/sim/defi.js` : `defiDeLaSemaine`, `nouvellePartieDefi`,
+  `scoreDefi` ; règles `src/data/defis.js` ; changer `generateur.js`, les vagues ou les listes tirées change le défi en cours) ;
+  `options.tours` → `s.toursPermises` ; classement `defi` du hall (colonne `carte` = « 2026-S49 »), record `progression.defi`.
 - Garnison : hors combat les soldats debout se soignent (`SOIN_GARNISON`) ; événement `garnison` (`releve` → « Relève ! »). Montagne
   depuis la spec 025 : `maxTours: 30` gagne en Facile, perd vers la vague 18 en Normal (`infini.test.js`).
 - Spec 026 lot 5 : mutateurs (`src/data/mutateurs.js`, `nouvellePartie(..., { mutateurs })`, campagne et cartes aléatoires) ; Budget fixe

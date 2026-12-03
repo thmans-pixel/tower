@@ -3,14 +3,15 @@ import { W, H, T, DT, COLS, ROWS } from './sim/const.js';
 import { CARTES } from './data/cartes.js';
 import { TOURS, ORDRE_TOURS, prixDirect } from './data/tours.js';
 import { nouvellePartie, avancer, poser, poserEvoluee, ameliorer, vendre, cibler, appelerVague, peutPoser, lancerMeteores, appelerRenforts, deplacerSoldats, pouvoirPret, activer, choisirTalent,
-  poserMur, vendreMur, annulerPrevu, raisonPose, caseLibre, scoreMutateurs } from './sim/partie.js';
+  poserMur, vendreMur, annulerPrevu, raisonPose, caseLibre, scoreMutateurs, tourPermise } from './sim/partie.js';
 import { LABYRINTHE } from './data/labyrinthe.js';
 import { aideCase } from './render/labyrinthe.js';
 import { POUVOIRS, ORDRE_POUVOIRS } from './data/pouvoirs.js';
 import { POUVOIRS_TOUR } from './data/talents.js';
 import { CHEMIN } from './sim/carte.js';
-import { etoilesPartie, enregistrerVictoire, enregistrerInfini, enregistrerAleatoire, enregistrerLabyrinthe, enregistrerMutateurs, aleatoireOuvert, difficulteOuverte, progressionVide } from './sim/progression.js';
+import { etoilesPartie, enregistrerVictoire, enregistrerInfini, enregistrerAleatoire, enregistrerLabyrinthe, enregistrerMutateurs, enregistrerDefi, aleatoireOuvert, difficulteOuverte, progressionVide } from './sim/progression.js';
 import { genererCarte } from './sim/generateur.js';
+import { defiDeLaSemaine, nouvellePartieDefi, semaineISO, scoreDefi } from './sim/defi.js';
 import { filtrerMutateurs } from './data/mutateurs.js';
 import { scoreInfini } from './sim/partie.js';
 import { HallUi } from './ui/hall.js';
@@ -60,10 +61,11 @@ const decors = {};
 let partie = null;          // partie en cours
 let apercu = null;          // carte affichée derrière les écrans de menu
 let idCarte = 'prairie';
-let mode = 'campagne';         // choix de l'écran des cartes : campagne, carte aléatoire ou mode infini
+let mode = 'campagne';         // choix de l'écran des cartes : campagne, carte aléatoire, défi, mode infini ou labyrinthe
 let mutateurs = [];            // cases cochées sur l'écran des cartes (spec 026), gardées jusqu'au rechargement de la page
 const alea = { theme: 'prairie', longueur: 25, graine: numeroAuHasard(), vignette: null };
 const laby = { graine: numeroAuHasard(), vignette: null };   // terrain du labyrinthe montré au menu, puis joué
+let defi = null;               // défi de la semaine montré au menu (spec 026, lot 6) : { regles, vignette }
 let progression = charger();   // cartes débloquées, étoiles, difficulté choisie, son
 son.actif = progression.son;
 son.volMusique = progression.volMusique;
@@ -110,6 +112,7 @@ const interfaceJeu = new Interface({
   jouerAleatoire: () => commencer(genererCarte(alea.graine, alea.theme, alea.longueur)),
   creerCarte: () => { son.jouer('clic'); editeurUi.ouvrir(); },
   jouerLabyrinthe: () => commencer('labyrinthe', true),
+  jouerDefi: () => commencer(defiDuJour().regles.carte),
   autreLabyrinthe: () => { laby.vignette = null; afficherCartes(); son.jouer('clic'); },
   progression: () => progression,
   reunir: (q) => { progression = fusionner(progression, q); enregistrer(progression); afficherCartes(); son.jouer('clic'); },
@@ -166,15 +169,26 @@ function vignette(id) {
   return c;
 }
 
+/** Le défi de la semaine d'aujourd'hui (date de l'appareil), refait quand la semaine change. */
+function defiDuJour() {
+  const d = new Date();
+  const semaine = semaineISO(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  if (!defi || defi.regles.semaine !== semaine) {
+    const neuf = defi = { regles: defiDeLaSemaine(semaine), vignette: null };
+    vignetteCarte(neuf.regles.carte).then((v) => { neuf.vignette = v; if (ecran === 'cartes') afficherCartes(); });
+  }
+  return defi;
+}
+
 /** Écran des cartes selon le mode choisi (un mode qui n'est pas encore ouvert retombe sur la campagne). */
 function afficherCartes() {
-  if ((mode === 'infini' && !progression.infiniOuvert) || (mode === 'aleatoire' && !aleatoireOuvert(progression))) mode = 'campagne';
+  if ((mode === 'infini' && !progression.infiniOuvert) || ((mode === 'aleatoire' || mode === 'defi') && !aleatoireOuvert(progression))) mode = 'campagne';
   if (mode === 'aleatoire' && !alea.vignette) { vignetteAleatoire().then((v) => { alea.vignette = v; afficherCartes(); }); }
   if (mode === 'labyrinthe' && !laby.vignette) {   // un nouveau terrain à chaque passage par le menu
     laby.graine = numeroAuHasard();
     vignetteLabyrinthe().then((v) => { laby.vignette = v; afficherCartes(); });
   }
-  interfaceJeu.listeCartes(CARTES, vignette, progression, mode, alea, laby, mutateurs);
+  interfaceJeu.listeCartes(CARTES, vignette, progression, mode, alea, laby, mutateurs, mode === 'defi' ? defiDuJour() : null);
   interfaceJeu.majVivaldi(progression.vivaldi);
 }
 
@@ -183,8 +197,11 @@ function numeroAuHasard() {
 }
 
 /** Aperçu de la carte aléatoire choisie, dessiné sur une toile à part. */
-async function vignetteAleatoire() {
-  const def = genererCarte(alea.graine, alea.theme, alea.longueur);
+function vignetteAleatoire() {
+  return vignetteCarte(genererCarte(alea.graine, alea.theme, alea.longueur));
+}
+
+async function vignetteCarte(def) {
   const t = document.createElement('canvas');
   t.width = W; t.height = H;
   const v = new Vue(t);
@@ -217,7 +234,8 @@ async function commencer(id, memeTerrain = false) {
   if (maze && !memeTerrain) laby.graine = numeroAuHasard();
   if (maze) { laby.vignette = null; mode = 'labyrinthe'; }
   const d = await decorsDe(maze ? 'prairie' : typeof id === 'object' ? id.id : id);
-  partie = nouvellePartie(id, progression.difficulte, { infini: !maze && typeof id !== 'object' && mode === 'infini' && progression.infiniOuvert, graine: laby.graine, mutateurs });
+  partie = id.defi ? nouvellePartieDefi(id.defi)   // le défi impose sa difficulté, ses tours et ses mutateurs
+    : nouvellePartie(id, progression.difficulte, { infini: !maze && typeof id !== 'object' && mode === 'infini' && progression.infiniOuvert, graine: laby.graine, mutateurs });
   vue.preparer(partie.carte, d);
   Object.assign(ui, { construction: null, fantome: null, selection: null, pouvoir: null, visee: null, verrou: null, aide: null });
   vitesse = 1; enPause = false; reste = 0; finMontree = false;
@@ -228,6 +246,7 @@ async function commencer(id, memeTerrain = false) {
 
 function construire(sorte) {
   if (!partie || partie.fin || (sorte === 'mur' && !partie.labyrinthe)) return;
+  if (sorte !== 'mur' && !tourPermise(partie, sorte)) { son.jouer('erreur'); return; }
   ui.construction = ui.construction === sorte ? null : sorte;
   if (ui.verrou !== ui.construction) ui.verrou = null;
   ui.selection = null; ui.pouvoir = null; ui.visee = null;
@@ -271,6 +290,14 @@ function basculerSon() {
 function bilanPartie(s) {
   const bilan = { etoiles: s.labyrinthe ? 0 : etoilesPartie(s), nouvelles: [], infini: false, record: false };
   if (reglagesModifies()) return bilan;   // spec 025 : chiffres d'essai, rien n'est enregistré
+  if (s.defi) {   // spec 026, lot 6 : ni étoiles ni autres records, seulement le meilleur score de la semaine
+    const r = enregistrerDefi(progression, s.defi, scoreDefi(s));
+    progression = r.progression;
+    enregistrer(progression);
+    bilan.etoiles = 0;
+    bilan.record = r.record;
+    return bilan;
+  }
   if (s.labyrinthe) {
     if (s.fin === 'victoire') {
       const r = enregistrerLabyrinthe(progression, s.difficulte, s.vague);

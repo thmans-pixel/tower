@@ -75,12 +75,12 @@ button.actif { background: var(--or); color: var(--nuit); }
 #panneau h3 { margin: 0 28px 6px 0; font-size: 20px; color: var(--or); }
 #panneau h3 small { display: block; color: var(--doux); font-size: 14px; font-weight: 400; }
 #panneau .fermer { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border: 0; background: none; font-size: 22px; color: var(--doux); }
-.stats { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin: 0 0 10px; }
+.stats { display: grid; grid-template-columns: minmax(96px, auto) minmax(0, 1fr); gap: 2px 10px; margin: 0 0 10px; }
 .stats dt { color: var(--doux); }
-.stats dd { margin: 0; text-align: right; font-weight: 600; white-space: nowrap; }
+.stats dd { margin: 0; text-align: right; font-weight: 600; }
 .stats dd em { color: var(--vert); font-style: normal; }
 .ciblage { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 4px 0 10px; }
-.ciblage button { min-height: 40px; font-size: 13px; padding: 2px 3px; line-height: 1.1; overflow-wrap: anywhere; }
+.ciblage button { min-height: 40px; font: 13px/1.1 var(--texte-police); padding: 2px 0; overflow-wrap: anywhere; }
 .action { display: block; width: 100%; min-height: 44px; margin-top: 6px; font-size: 16px; font-weight: 600; }
 .action.ameliorer { background: #3f7f2a; }
 .action.ameliorer:hover { background: #4f9636; }
@@ -96,10 +96,10 @@ button.talent small { font-size: 13px; color: var(--doux); line-height: 1.2; }
 button.talent:not(:disabled):hover { background: #4f9636; }
 button.talent.pris { background: #3d6b2c; }
 button.talent:disabled:not(.pris) { opacity: .55; }
-.action.pouvoir { background: #8a6a1c; }
-.action.pouvoir.actif { background: var(--or); color: var(--nuit); }
-.action.pouvoir:disabled { background: var(--bois3); }
-#panneau { max-height: calc(100% - 16px); overflow-y: auto; width: 300px; }
+.action.pouvoir-tour { background: #8a6a1c; }
+.action.pouvoir-tour.actif { background: var(--or); color: var(--nuit); }
+.action.pouvoir-tour:disabled { background: var(--bois3); }
+#panneau { max-height: calc(100% - 16px); overflow-y: auto; width: 320px; }
 #panneau .desc { margin: 0 0 8px; color: var(--doux); font-size: 14px; line-height: 1.3; }
 .petit-texte { margin: 4px 0; color: var(--doux); font-size: 13px; line-height: 1.3; }
 .encadre { margin: 6px 0 0; padding: 6px 8px; border: 2px solid var(--nuit); border-radius: 4px; background: rgba(0,0,0,.22); }
@@ -158,6 +158,12 @@ button.talent:disabled:not(.pris) { opacity: .55; }
   background: var(--or); color: var(--nuit); font-size: 13px; font-weight: 700; }
 .outil.verrou .serie { display: block; }
 
+/* Dix tours (spec 026) : image au-dessus du nom tant que l'écran n'est pas très large, pour tenir sur une rangée. */
+@media (min-width: 861px) and (max-width: 1799px) {
+  body:not(.mobile) .outil { grid-template-columns: auto; grid-template-rows: auto auto auto; justify-items: center; align-content: start; flex: 1 1 84px; padding: 4px 2px; }
+  body:not(.mobile) .outil img { grid-row: auto; height: 44px; }
+  body:not(.mobile) .outil .nom { font-size: 14px; text-align: center; line-height: 1.1; }
+}
 #pouvoirs { display: flex; gap: 6px; }
 .pouvoir { position: relative; min-width: 96px; min-height: 64px; padding: 6px 8px; display: grid; align-content: center; gap: 2px;
   border: 2px solid var(--nuit); border-radius: 4px; background: #3d2e66; text-align: left;
@@ -206,6 +212,7 @@ h2 { margin: 0 0 14px; font-size: 32px; line-height: 1.05; color: var(--or); }
 .difficultes small { display: block; font-size: 13px; opacity: .85; font-family: var(--texte-police); }
 .difficultes[hidden] { display: none; }
 .record { color: var(--or); font-weight: 700; font-size: 15px; }
+.defi-regles { margin: 2px 0 10px; padding-left: 18px; font: 14px var(--texte-police); }
 .mutateurs { margin: -4px 0 14px; }
 .mutateurs[hidden], #liste-mutateurs[hidden] { display: none; }
 .mutateurs > .petit.actif { background: var(--or); color: var(--nuit); font-weight: 700; }
@@ -342,16 +349,18 @@ body.mobile.paysage #app { display: grid; grid-template-columns: 1fr auto; grid-
 body.mobile.paysage #haut { grid-column: 1 / 3; }
 body.mobile.paysage #scene { grid-column: 1; grid-row: 2; min-height: 0; }
 body.mobile.paysage #bas { grid-column: 2; grid-row: 2; width: 132px; padding: 4px; display: flex; flex-direction: column; flex-wrap: nowrap; gap: 4px; overflow-y: auto; }
-body.mobile.paysage #boutique { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; flex: 0 0 auto; }
+/* La boutique défile seule : les pouvoirs et le bouton de vague restent toujours à l'écran. */
+body.mobile.paysage #boutique { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; align-content: start; gap: 4px; flex: 1 1 0; min-height: 96px; overflow-y: auto; }
+body.mobile.paysage .niveau-pose { grid-column: 1 / -1; flex-direction: row; }
 body.mobile.paysage #b-serie:not([hidden]) { grid-column: 1 / 3; }
 body.mobile.paysage #pouvoirs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; flex: 0 0 auto; }
 body.mobile.paysage #bloc-vague { min-width: 0; flex: 0 0 auto; }
 
 /* Portrait : une rangée d'icônes qui défile sous la carte. */
 body.mobile.portrait #bas { flex-wrap: wrap; padding: 4px; gap: 4px; }
-body.mobile.portrait #boutique { flex: 1 1 100%; display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 4px; }
-body.mobile.portrait .outil { flex: 0 0 62px; }
-body.mobile.portrait #b-serie:not([hidden]) { flex: 0 0 52px; }
+body.mobile.portrait #boutique { flex: 1 1 100%; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+body.mobile.portrait .niveau-pose { grid-column: 1 / -1; flex-direction: row; }
+body.mobile .niveau-pose button { flex: 1; min-width: 0; padding: 2px; font-size: 12px; }
 body.mobile.portrait #pouvoirs { flex: 0 0 auto; }
 body.mobile.portrait .pouvoir { width: 84px; }
 body.mobile.portrait #bloc-vague { flex: 1 1 0; min-width: 0; }
