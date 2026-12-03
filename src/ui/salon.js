@@ -183,6 +183,8 @@ export class SalonUi {
     } else if (m.t === 'expiree' && this.hote) {
       this.demande = null;
       this.dire('La demande a expiré.');
+    } else if (m.t === 'personne') {
+      return finir('Personne n’est venu : créez une nouvelle partie.');
     } else if (m.t === 'epuise') {
       return finir('Trois demandes sans accord : cette partie est fermée. Créez-en une nouvelle pour avoir un autre code.');
     } else if (m.t === 'ferme') {

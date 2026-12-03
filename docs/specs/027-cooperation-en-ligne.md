@@ -40,6 +40,7 @@ Thibault veut que deux joueurs, chacun sur son appareil, défendent **la même p
   partie n'est envoyé avant l'accord.
 - Une personne refusée (sa connexion internet) ne peut plus déranger ce salon. Une demande sans réponse expire après
   60 secondes. À la **troisième** demande sans accord (refusée, expirée ou retirée), le salon ferme : nouveau code.
+- Un salon resté **15 minutes** sans invité accepté ferme (le délai repart de zéro si un invité accepté s'en va).
 - Un salon contient deux joueurs au plus. Il disparaît quand la partie est quittée, ou après 5 minutes sans l'hôte.
 
 ### Partie
@@ -121,12 +122,16 @@ Thibault veut que deux joueurs, chacun sur son appareil, défendent **la même p
 5. Les autres modes : infini, boss rush, mutateurs, cartes dessinées, défi, labyrinthe.
 6. Progression des deux joueurs et hall « à deux ».
 
+## État
+- Lot 1 fait (salons, installation, écran « Jouer à deux »), relu par `gardien-enfants`. La fermeture « après 5 minutes sans
+  l'hôte » et le retour sont faits au lot 4 : jusque-là le salon ferme dès que l'hôte part.
+
 ## Critères d'acceptation
 **Lot 1**
-1. [ ] Un code créé sur un appareil permet à un second de demander à entrer ; refusé, il ne reçoit rien ; accepté, les deux
+1. [~] Un code créé sur un appareil permet à un second de demander à entrer ; refusé, il ne reçoit rien ; accepté, les deux
    voient l'autre pseudo. — *Test serveur + manipulation.*
-2. [ ] Un troisième joueur, un mauvais code répété, un message trop gros ou une autre origine sont refusés. — *Test.*
-3. [ ] Le serveur n'écrit aucun fichier. — *Test + relecture.*
+2. [x] Un troisième joueur, un mauvais code répété, un message trop gros ou une autre origine sont refusés. — *Test.*
+3. [x] Le serveur n'écrit aucun fichier. — *Test + relecture.*
 
 **Lot 2**
 4. [ ] Un instantané relu donne le même affichage que la partie de l'hôte (tours, ennemis, or, vies, vague, pouvoirs). — *Test.*
@@ -167,5 +172,6 @@ Thibault veut que deux joueurs, chacun sur son appareil, défendent **la même p
 - Envoi au hall « à deux » avec l'accord des deux joueurs.
 - Lot 1, après relecture : le filtre des pseudos de salon protège celui qui lit.
 - Lot 1, après relecture : refus définitif, demande qui expire après 60 s, salon fermé à la troisième demande sans accord.
+- Lot 1, après relecture : un salon sans invité accepté ferme au bout de 15 minutes.
 - Continuer seul : la partie n'est classée nulle part ; une victoire débloque.
 - Don d'or : bouton « Donner 50 » en mode chacun sa bourse.

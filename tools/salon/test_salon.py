@@ -391,6 +391,28 @@ class Salons(unittest.IsolatedAsyncioTestCase):
         _, m = await self.demander(code, pseudo='Paul Durand')            # entre adultes : permis
         self.assertEqual(m['t'], 'attente')
 
+    async def test_personne_ne_vient(self):
+        salon.LIMITES['attenteInvite'] = 0.1
+        h, code = await self.hote()
+        i, _ = await self.demander(code)          # une demande en attente ne retient pas le salon
+        await h.lire()
+        self.assertEqual(await h.lire(), {'t': 'personne'})
+        self.assertEqual(await i.lire(), {'t': 'ferme'})
+        self.assertEqual(self.relais.salons, {})
+
+    async def test_partie_a_deux_gardee_puis_delai_relance(self):
+        salon.LIMITES['attenteInvite'] = 0.2
+        h, code = await self.hote()
+        i, _ = await self.demander(code)
+        await h.lire()
+        h.dire(t='accepter', n=1)
+        await h.lire()
+        await asyncio.sleep(0.3)
+        self.assertIn(code, self.relais.salons)
+        i.fermer()
+        self.assertEqual(await h.lire(), {'t': 'parti'})
+        self.assertEqual(await h.lire(), {'t': 'personne'})
+
     # critère 3
     async def test_rien_sur_le_disque(self):
         ecritures = []

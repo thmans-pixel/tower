@@ -16,7 +16,7 @@ https://tower.izicraft.fr).
 Messages du jeu (JSON) :  {t:'creer', pseudo, enfant} · {t:'rejoindre', code, pseudo, enfant} · {t:'accepter', n} ·
 {t:'refuser', n} · {t:'relai', d} (une fois accepté) · {t:'quitter'}
 Messages du salon :       salon{code} · attente · demande{n, pseudo} · entre{autre} · refuse · parti · ferme ·
-relai{d} · expire (invité) · expiree (hôte) · epuise · erreur{raison, erreur}
+relai{d} · expire (invité) · expiree (hôte) · epuise · personne · erreur{raison, erreur}
 """
 import asyncio
 import base64
@@ -55,6 +55,7 @@ LIMITES = {
     'entete': 8192,
     'attenteEntete': 10,           # secondes pour la poignée de main
     'attenteSalon': 30,            # secondes pour créer ou rejoindre
+    'attenteInvite': 900,          # un salon sans invité accepté ferme au bout de 15 minutes
     'attenteAccord': 60,           # une demande sans réponse expire
     'demandesPerdues': 3,          # refusées, expirées ou retirées : à la troisième, le salon ferme (nouveau code)
     'ping': 25,
@@ -163,6 +164,12 @@ class Salon:
         self.refusees = set()      # adresses refusées : elles ne dérangent plus ce salon (en mémoire)
         self.perdues = 0
         self.minuteur = None       # expiration de la demande en attente
+        self.solitude = None       # fermeture faute d'invité accepté
+
+    def arreter_solitude(self):
+        if self.solitude:
+            self.solitude.cancel()
+            self.solitude = None
 
     def arreter_minuteur(self):
         if self.minuteur:
@@ -212,6 +219,7 @@ class Relais:
         joueur.role, joueur.salon = 'hote', Salon(code, joueur)
         self.salons[code] = joueur.salon
         joueur.dire(t='salon', code=code)
+        self.attendre_invite(joueur.salon)
 
     def rejoindre(self, joueur, m):
         if not self.essais.permis(joueur.adresse) or time.monotonic() < self.bloque_jusqua:
@@ -242,6 +250,22 @@ class Relais:
         salon.hote.dire(t='demande', n=salon.n, pseudo=joueur.pseudo)
         salon.minuteur = asyncio.get_running_loop().call_later(LIMITES['attenteAccord'], self.expirer, salon, salon.n)
 
+    def attendre_invite(self, salon):
+        salon.arreter_solitude()
+        salon.solitude = asyncio.get_running_loop().call_later(LIMITES['attenteInvite'], self.fermer_salon, salon, 'personne')
+
+    def fermer_salon(self, salon, message):
+        """Ferme un salon de l'intérieur : l'hôte reçoit `message`, un invité en attente « ferme »."""
+        salon.arreter_minuteur()
+        salon.arreter_solitude()
+        self.salons.pop(salon.code, None)
+        if salon.invite:
+            self.ecarter(salon, 'ferme')
+        hote = salon.hote
+        hote.role = hote.salon = None
+        hote.dire(t=message)
+        hote.couper()
+
     def ecarter(self, salon, message):
         """Renvoie l'invité d'une demande en attente."""
         invite, salon.invite = salon.invite, None
@@ -255,11 +279,7 @@ class Relais:
         salon.arreter_minuteur()
         salon.perdues += 1
         if salon.perdues >= LIMITES['demandesPerdues']:
-            hote = salon.hote
-            self.salons.pop(salon.code, None)
-            hote.role = hote.salon = None
-            hote.dire(t='epuise')
-            hote.couper()
+            self.fermer_salon(salon, 'epuise')
 
     def expirer(self, salon, n):
         if self.salons.get(salon.code) is not salon or salon.invite is None or salon.accepte or salon.n != n:
@@ -274,6 +294,7 @@ class Relais:
             return   # demande disparue entre-temps : rien à faire
         if oui:
             salon.arreter_minuteur()
+            salon.arreter_solitude()
             invite = salon.invite
             salon.accepte = True
             joueur.promouvoir('Hote')
@@ -292,6 +313,7 @@ class Relais:
             return
         if role == 'hote':
             salon.arreter_minuteur()
+            salon.arreter_solitude()
             self.salons.pop(salon.code, None)
             invite, salon.invite = salon.invite, None
             if invite:
@@ -304,6 +326,8 @@ class Relais:
             salon.hote.dire(t='parti')
             if en_attente:
                 self.demande_perdue(salon)
+            else:
+                self.attendre_invite(salon)   # un invité accepté s'en va : le délai repart de zéro
 
     def recevoir(self, joueur, texte):
         try:
