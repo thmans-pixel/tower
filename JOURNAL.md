@@ -83,3 +83,17 @@ Fichiers : src/sim/{course,code,partie,editeur,hall}.js, src/ui/{course,interfac
 Piège : #60 à #62 avaient été fusionnées dans leurs branches de base : sans #63, les lots 4 et 5 ne sont pas dans main (le bug d'écran figé non plus).
 Prochaine étape : fusionner #63 puis #64, PR du lot 7, hall à mettre à jour avant le jeu, puis lot 8 (boss rush).
 
+
+## 2026-12-03 — thnas — spec 026 lot 8 : boss rush
+Fait : mode boss rush (10 manches, record local, rien au hall), or de départ réglé à × 4 au lieu de × 2 ; essais au navigateur.
+État : fini ; npm test 29/29 (structuredClone ajouté) ; spec 026 entièrement codée ; branche spec-026-lot-8-boss-rush empilée sur le lot 7, rien de poussé.
+Fichiers : src/data/bossrush.js, src/sim/{partie,progression,hall}.js, src/ui/interface.js, src/main.js, src/render/vue.js, tests/{bossrush.test,simulate}.js.
+Piège : en Difficile le joueur automatique perd à la manche 3 sur Prairie et Désert ; à juger à la main.
+Prochaine étape : PR du lot 7 puis du lot 8 (base main), hall à mettre à jour avant le jeu, puis spec 027 (multijoueur) à concevoir.
+
+## 2026-12-03 — thnas — spec 026 : PR #65 (lot 7) et #66 (lot 8)
+Fait : tests relancés sur les deux branches (28/28 et 29/29 avec structuredClone, 46 du hall), branches poussées, deux PR vers main.
+État : fini ; #65 et #66 ouvertes, rien de mis en ligne.
+Fichiers : JOURNAL.md.
+Piège : fusionner #65 avant #66 ; tools/deploiement/mettre-a-jour.sh copie le jeu puis relance le hall dans le même passage.
+Prochaine étape : fusionner #65 puis #66, mise en ligne (sudo, par Thibault), critère 34 sur un second appareil, puis spec 027 (multijoueur) à concevoir.

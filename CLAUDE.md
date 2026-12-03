@@ -135,6 +135,9 @@ effets et animations : `docs/specs/012-effets-et-animations.md` (lots A, B et C 
 - Spec 026 lot 6 : défi de la semaine, tout déduit de la semaine ISO (`src/sim/defi.js` : `defiDeLaSemaine`, `nouvellePartieDefi`,
   `scoreDefi` ; règles `src/data/defis.js` ; changer `generateur.js`, les vagues ou les listes tirées change le défi en cours) ;
   `options.tours` → `s.toursPermises` ; classement `defi` du hall (colonne `carte` = « 2026-S49 »), record `progression.defi`.
+- Spec 026 lot 8 : boss rush (`options.bossRush`, `src/data/bossrush.js`, vagues par `manche()` dans partie.js), ouvert comme le mode
+  infini, record local `progression.bossRush`, rien au hall. Joueur : `jouer({ bossRush: true })` (dépense tout avant la manche 1) perd
+  à la manche 10 en Normal sur la Prairie, gagne sur Désert et Montagne.
 - Garnison : hors combat les soldats debout se soignent (`SOIN_GARNISON`) ; événement `garnison` (`releve` → « Relève ! »). Montagne
   depuis la spec 025 : `maxTours: 30` gagne en Facile, perd vers la vague 18 en Normal (`infini.test.js`).
 - Spec 026 lot 5 : mutateurs (`src/data/mutateurs.js`, `nouvellePartie(..., { mutateurs })`, campagne et cartes aléatoires) ; Budget fixe

@@ -9,7 +9,7 @@ import { aideCase } from './render/labyrinthe.js';
 import { POUVOIRS, ORDRE_POUVOIRS } from './data/pouvoirs.js';
 import { POUVOIRS_TOUR } from './data/talents.js';
 import { CHEMIN } from './sim/carte.js';
-import { etoilesPartie, enregistrerVictoire, enregistrerInfini, enregistrerAleatoire, enregistrerLabyrinthe, enregistrerMutateurs, enregistrerDefi, aleatoireOuvert, difficulteOuverte, progressionVide } from './sim/progression.js';
+import { etoilesPartie, enregistrerVictoire, enregistrerInfini, enregistrerBossRush, enregistrerAleatoire, enregistrerLabyrinthe, enregistrerMutateurs, enregistrerDefi, aleatoireOuvert, difficulteOuverte, progressionVide } from './sim/progression.js';
 import { genererCarte } from './sim/generateur.js';
 import { defiDeLaSemaine, nouvellePartieDefi, semaineISO, scoreDefi } from './sim/defi.js';
 import { filtrerMutateurs } from './data/mutateurs.js';
@@ -64,7 +64,7 @@ let partie = null;          // partie en cours
 let apercu = null;          // carte affichée derrière les écrans de menu
 let idCarte = 'prairie';
 let courseActuelle = {};       // course en différé de la partie en cours : { labyrinthe: true } ou { fantome } (spec 026, lot 7)
-let mode = 'campagne';         // choix de l'écran des cartes : campagne, carte aléatoire, défi, mode infini ou labyrinthe
+let mode = 'campagne';         // choix de l'écran des cartes : campagne, carte aléatoire, défi, mode infini, boss rush ou labyrinthe
 let mutateurs = [];            // cases cochées sur l'écran des cartes (spec 026), gardées jusqu'au rechargement de la page
 const alea = { theme: 'prairie', longueur: 25, graine: numeroAuHasard(), vignette: null };
 const laby = { graine: numeroAuHasard(), vignette: null };   // terrain du labyrinthe montré au menu, puis joué
@@ -192,7 +192,7 @@ function defiDuJour() {
 
 /** Écran des cartes selon le mode choisi (un mode qui n'est pas encore ouvert retombe sur la campagne). */
 function afficherCartes() {
-  if ((mode === 'infini' && !progression.infiniOuvert) || ((mode === 'aleatoire' || mode === 'defi') && !aleatoireOuvert(progression))) mode = 'campagne';
+  if (((mode === 'infini' || mode === 'bossrush') && !progression.infiniOuvert) || ((mode === 'aleatoire' || mode === 'defi') && !aleatoireOuvert(progression))) mode = 'campagne';
   if (mode === 'aleatoire' && !alea.vignette) { vignetteAleatoire().then((v) => { alea.vignette = v; afficherCartes(); }); }
   if (mode === 'labyrinthe' && !laby.vignette) {   // un nouveau terrain à chaque passage par le menu
     laby.graine = numeroAuHasard();
@@ -250,7 +250,7 @@ async function commencer(id, memeTerrain = false, course = {}) {
   if (maze) { laby.vignette = null; mode = 'labyrinthe'; }
   const d = await decorsDe(maze ? 'prairie' : typeof id === 'object' ? id.id : id);
   partie = fantome || (id.defi ? nouvellePartieDefi(id.defi)   // le défi impose sa difficulté, ses tours et ses mutateurs
-    : nouvellePartie(id, progression.difficulte, { infini: !maze && typeof id !== 'object' && mode === 'infini' && progression.infiniOuvert, graine: laby.graine, mutateurs, course: course.labyrinthe }));
+    : nouvellePartie(id, progression.difficulte, { bossRush: !maze && typeof id !== 'object' && mode === 'bossrush' && progression.infiniOuvert, infini: !maze && typeof id !== 'object' && mode === 'infini' && progression.infiniOuvert, graine: laby.graine, mutateurs, course: course.labyrinthe }));
   vue.preparer(partie.carte, d);
   Object.assign(ui, { construction: null, fantome: null, selection: null, pouvoir: null, visee: null, verrou: null, aide: null });
   vitesse = 1; enPause = false; reste = 0; finMontree = false;
@@ -327,6 +327,12 @@ function bilanPartie(s) {
   } else if (s.carte.def.aleatoire) {
     // Contre un fantôme, la difficulté vient du code : elle ne compte que si elle est déjà ouverte ici.
     if (s.fin === 'victoire' && difficulteOuverte(progression, s.difficulte)) { progression = enregistrerAleatoire(progression, s.difficulte); enregistrer(progression); }
+  } else if (s.bossRush) {   // spec 026, lot 8 : ni étoiles ni déblocage, seulement le record
+    const r = enregistrerBossRush(progression, idCarte, s.difficulte, scoreInfini(s), s.vies);
+    progression = r.progression;
+    enregistrer(progression);
+    bilan.etoiles = 0;
+    bilan.record = r.record;
   } else if (s.infini) {
     const r = enregistrerInfini(progression, idCarte, scoreInfini(s));
     progression = r.progression;

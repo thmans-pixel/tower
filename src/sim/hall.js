@@ -17,6 +17,7 @@ const CARTES_CLASSEES = ['prairie', 'desert', 'montagne'];
 export function scoreHall(s, idCarte) {
   if (!s || !s.fin) return [];
   if (reglagesModifies() || reglagesToursModifies()) return [];   // spec 025 : chiffres d'essai, rien ne part au hall
+  if (s.bossRush) return [];   // spec 026, lot 8 : record sur l'appareil seulement
   if (s.defi) {   // spec 026, lot 6 : le défi n'a que son classement, une liste par semaine
     const v = scoreDefi(s);
     return v >= 1 ? [{ classement: 'defi', carte: s.defi, valeur: v }] : [];

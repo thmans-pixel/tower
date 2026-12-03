@@ -1,13 +1,14 @@
 // Progression du joueur (spec 005) : cartes débloquées, étoiles, meilleurs scores du mode infini.
 // Données pures : la lecture et l'écriture dans le navigateur sont dans src/ui/sauvegarde.js.
 import { DIFFICULTES, NB_PRESTIGES, estPrestige } from '../data/difficultes.js';
+import { BOSS_RUSH } from '../data/bossrush.js';
 import { formePseudo } from '../data/pseudos.js';
 import { lireCodeCarte } from './editeur.js';
 
 export const ORDRE_CARTES = ['prairie', 'desert', 'montagne'];
 
 export function progressionVide() {
-  return { version: 1, debloquees: ['prairie'], etoiles: {}, infini: {}, aleatoires: {}, labyrinthe: {}, mutateurs: {}, defi: {}, cartesCreees: [], reglesLaby: 2, difficulte: 'normal', son: true, volMusique: 0.6, volEffets: 0.8, effetsReduits: false, vivaldi: false, prestige: 0, barresVie: false, infiniOuvert: false, enfant: false, ageRepondu: false, pseudo: '', pseudoEnfant: '' };
+  return { version: 1, debloquees: ['prairie'], etoiles: {}, infini: {}, aleatoires: {}, labyrinthe: {}, mutateurs: {}, bossRush: {}, defi: {}, cartesCreees: [], reglesLaby: 2, difficulte: 'normal', son: true, volMusique: 0.6, volEffets: 0.8, effetsReduits: false, vivaldi: false, prestige: 0, barresVie: false, infiniOuvert: false, enfant: false, ageRepondu: false, pseudo: '', pseudoEnfant: '' };
 }
 
 /** Étoiles d'une partie gagnée : 3 à 90 % des vies ou plus, 2 à 50 % ou plus, 1 sinon ; 0 si perdue. */
@@ -84,6 +85,18 @@ export function enregistrerLabyrinthe(p, difficulte, vagues) {
   return { progression: q, record };
 }
 
+/**
+ * Boss rush (spec 026, lot 8) : par carte et difficulté, le plus de manches repoussées, puis le plus de vies.
+ * Renvoie { progression, record }.
+ */
+export function enregistrerBossRush(p, carte, difficulte, manches, vies) {
+  const q = structuredClone(p);
+  const a = (q.bossRush[carte] || {})[difficulte];
+  const record = manches > 0 && (!a || manches > a.manches || (manches === a.manches && vies > a.vies));
+  if (record) q.bossRush[carte] = { ...q.bossRush[carte], [difficulte]: { manches, vies: Math.max(0, vies) } };
+  return { progression: q, record };
+}
+
 /** Combien de cartes aléatoires gardent un record avec mutateurs (les plus anciennes sont oubliées). */
 export const MAX_RECORDS_ALEA = 20;
 const CLE_ALEA = /^(alea:(prairie|desert|montagne):[0-9]{1,5}:[0-9]{1,2}|dessin:[0-9a-f]{8})$/;   // cartes aléatoires et créées
@@ -149,6 +162,9 @@ export function relire(brut) {
   if (brut.mutateurs && typeof brut.mutateurs === 'object') for (const [c, scores] of Object.entries(brut.mutateurs)) {
     if (!cleCarteMutateurs(c) || !scores || typeof scores !== 'object') continue;
     for (const [d, n] of Object.entries(scores)) if (DIFFICULTES[d] && Number.isInteger(n) && n > 0) (p.mutateurs[c] ||= {})[d] = n;
+  }
+  if (brut.bossRush && typeof brut.bossRush === 'object') for (const c of ORDRE_CARTES) for (const [d, x] of Object.entries(brut.bossRush[c] || {})) {
+    if (DIFFICULTES[d] && x && Number.isInteger(x.manches) && x.manches > 0 && x.manches <= BOSS_RUSH.manches && Number.isInteger(x.vies) && x.vies >= 0) (p.bossRush[c] ||= {})[d] = { manches: x.manches, vies: x.vies };
   }
   if (brut.defi && typeof brut.defi === 'object') p.defi = dernieresSemaines(Object.fromEntries(Object.entries(brut.defi).filter(([c, n]) => CLE_DEFI.test(c) && Number.isInteger(n) && n > 0)));
   if (Array.isArray(brut.cartesCreees)) p.cartesCreees = [...new Set(brut.cartesCreees.filter((c) => lireCodeCarte(c).ok))].slice(0, MAX_CARTES_CREEES);
