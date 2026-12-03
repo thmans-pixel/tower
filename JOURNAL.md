@@ -61,3 +61,10 @@ Fait : soin des soldats hors combat, « Relève ! », test Montagne adapté ; PR
 Fichiers : src/sim/{editeur,generateur,progression}.js, src/ui/{editeur,interface}.js, src/main.js, index.html, style.css, tests/editeur.test.js.
 Piège : fusionner les PR dans l'ordre #59, #60, #61, #62 ; hall à mettre à jour avant le jeu (`mettre-a-jour.sh`).
 Prochaine étape : essayer au navigateur (lots 3b, 4, 5, 9), PR du lot 9, puis lot 6, 7 ou 8.
+
+## 2026-12-03 — thnas — spec 026 lot 6 : défi de la semaine
+Fait : défi tiré de la semaine ISO, tours limitées, écran, record local, classement « defi » au hall ; relecture gardien-enfants (3 points mineurs corrigés).
+État : fini côté logique et serveur (npm test avec `structuredClone` ajouté, 46 tests du hall) ; écran non essayé ; branche spec-026-lot-6-defi empilée sur le lot 9, rien de poussé.
+Fichiers : src/{data/defis,sim/defi,sim/partie,sim/hall,sim/progression,ui/interface,ui/hall,main}.js, style.css, tools/hall/, tests/defi.test.js.
+Piège : borne du score 2040 (pas 2030) ; hall à mettre à jour avant le jeu (`tools/deploiement/mettre-a-jour.sh <dossier du site>`).
+Prochaine étape : essayer au navigateur (lots 3b, 4, 5, 9, 6), PR des lots 9 puis 6, puis lot 7 ou 8.

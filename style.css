@@ -206,6 +206,7 @@ h2 { margin: 0 0 14px; font-size: 32px; line-height: 1.05; color: var(--or); }
 .difficultes small { display: block; font-size: 13px; opacity: .85; font-family: var(--texte-police); }
 .difficultes[hidden] { display: none; }
 .record { color: var(--or); font-weight: 700; font-size: 15px; }
+.defi-regles { margin: 2px 0 10px; padding-left: 18px; font: 14px var(--texte-police); }
 .mutateurs { margin: -4px 0 14px; }
 .mutateurs[hidden], #liste-mutateurs[hidden] { display: none; }
 .mutateurs > .petit.actif { background: var(--or); color: var(--nuit); font-weight: 700; }

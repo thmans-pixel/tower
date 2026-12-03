@@ -7,7 +7,7 @@ import { lireCodeCarte } from './editeur.js';
 export const ORDRE_CARTES = ['prairie', 'desert', 'montagne'];
 
 export function progressionVide() {
-  return { version: 1, debloquees: ['prairie'], etoiles: {}, infini: {}, aleatoires: {}, labyrinthe: {}, mutateurs: {}, cartesCreees: [], reglesLaby: 2, difficulte: 'normal', son: true, volMusique: 0.6, volEffets: 0.8, effetsReduits: false, vivaldi: false, prestige: 0, barresVie: false, infiniOuvert: false, enfant: false, ageRepondu: false, pseudo: '', pseudoEnfant: '' };
+  return { version: 1, debloquees: ['prairie'], etoiles: {}, infini: {}, aleatoires: {}, labyrinthe: {}, mutateurs: {}, defi: {}, cartesCreees: [], reglesLaby: 2, difficulte: 'normal', son: true, volMusique: 0.6, volEffets: 0.8, effetsReduits: false, vivaldi: false, prestige: 0, barresVie: false, infiniOuvert: false, enfant: false, ageRepondu: false, pseudo: '', pseudoEnfant: '' };
 }
 
 /** Étoiles d'une partie gagnée : 3 à 90 % des vies ou plus, 2 à 50 % ou plus, 1 sinon ; 0 si perdue. */
@@ -117,6 +117,17 @@ export function enregistrerMutateurs(p, carte, difficulte, score) {
   return { progression: q, record };
 }
 
+/** Défi de la semaine (spec 026, lot 6) : meilleur score de l'appareil, pour les 8 dernières semaines jouées. */
+export const MAX_DEFIS = 8;
+const CLE_DEFI = /^[0-9]{4}-S[0-9]{2}$/;
+const dernieresSemaines = (d) => Object.fromEntries(Object.entries(d).sort(([a], [b]) => (a < b ? -1 : 1)).slice(-MAX_DEFIS));
+export function enregistrerDefi(p, semaine, score) {
+  const q = structuredClone(p);
+  const record = score > (q.defi[semaine] || 0);
+  if (record) q.defi = dernieresSemaines({ ...q.defi, [semaine]: score });
+  return { progression: q, record };
+}
+
 /** Le mode infini se joue sur une carte gagnée au moins une fois, une fois la Montagne battue. */
 export const infiniJouable = (p, carte) => p.infiniOuvert && Object.values(p.etoiles[carte] || {}).some((n) => n > 0);
 
@@ -139,6 +150,7 @@ export function relire(brut) {
     if (!cleCarteMutateurs(c) || !scores || typeof scores !== 'object') continue;
     for (const [d, n] of Object.entries(scores)) if (DIFFICULTES[d] && Number.isInteger(n) && n > 0) (p.mutateurs[c] ||= {})[d] = n;
   }
+  if (brut.defi && typeof brut.defi === 'object') p.defi = dernieresSemaines(Object.fromEntries(Object.entries(brut.defi).filter(([c, n]) => CLE_DEFI.test(c) && Number.isInteger(n) && n > 0)));
   if (Array.isArray(brut.cartesCreees)) p.cartesCreees = [...new Set(brut.cartesCreees.filter((c) => lireCodeCarte(c).ok))].slice(0, MAX_CARTES_CREEES);
   if (typeof brut.son === 'boolean') p.son = brut.son;
   if (typeof brut.effetsReduits === 'boolean') p.effetsReduits = brut.effetsReduits;

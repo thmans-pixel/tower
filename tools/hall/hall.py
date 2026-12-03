@@ -9,7 +9,11 @@ version des règles. Jamais d'adresse IP sur le disque (la limite d'envois se fa
     python3 hall.py liste [classement] numérote les entrées (pour retirer)
     python3 hall.py retirer <n>        retire l'entrée n
     python3 hall.py retirer-pseudo <p> retire toutes les lignes d'un pseudo
-    python3 hall.py vider <classement> --oui  vide tout un classement (tour, labyrinthe, infini, campagne)
+    python3 hall.py vider <classement> --oui  vide tout un classement (tour, labyrinthe, infini, campagne, defi)
+
+Défi de la semaine (spec 026, lot 6) : classement « defi », une liste par semaine (la colonne carte porte « 2026-S49 »).
+Seules la semaine en cours et la précédente reçoivent des envois ; les semaines de plus de 8 semaines sont effacées
+(au démarrage et à chaque envoi).
 
 Page admin.html (spec 025, avenant 1) : POST /api/admin/vider vide tous les classements, enfants compris, après une copie de la
 base ; il exige l'en-tête X-Jeton-Admin (fichier admin.jeton à côté de la base) et nginx ne l'ouvre pas au public.
@@ -27,7 +31,7 @@ import threading
 import time
 import unicodedata
 from collections import deque
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -35,7 +39,8 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(ICI, 'regles.json'), encoding='utf-8') as f:
     REGLES = json.load(f)
 
-CLASSEMENTS = ('tour', 'labyrinthe', 'infini', 'campagne')
+CLASSEMENTS = ('tour', 'labyrinthe', 'infini', 'campagne', 'defi')
+FORME_SEMAINE = re.compile(r'[0-9]{4}-S(0[1-9]|[1-4][0-9]|5[0-3])')
 TAILLE_MAX = 2048
 TOP = 20
 LEET = str.maketrans({'0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', '$': 's'})
@@ -181,6 +186,21 @@ def pseudo_enfant_ok(p):
 
 # ---------- validation ----------
 
+def semaine_iso(d):
+    a, n, _ = d.isocalendar()
+    return f'{a}-S{n:02d}'
+
+
+def semaine_limite(aujourdhui):
+    """La plus ancienne semaine de défi gardée."""
+    return semaine_iso(aujourdhui - timedelta(weeks=REGLES['bornes']['defi']['semaines']))
+
+
+def semaine(v):
+    if not isinstance(v, str) or not FORME_SEMAINE.fullmatch(v):
+        raise Refus(400, 'carte', 'Demande incorrecte.')
+    return v
+
 def entier(v, mini, maxi):
     if isinstance(v, bool) or not isinstance(v, int) or not (mini <= v <= maxi):
         raise Refus(400, 'valeur', 'Ce résultat n’est pas possible.')
@@ -199,13 +219,15 @@ def liste_de(classement, p):
     cartes, diffs = REGLES['cartes'], list(REGLES['difficultes'])
     if classement == 'tour':
         return classement, '', ''
+    if classement == 'defi':
+        return classement, semaine(p.get('carte')), ''
     if classement == 'labyrinthe':
         return classement, '', dans(p.get('difficulte'), diffs, 'difficulte')
     return classement, dans(p.get('carte'), cartes, 'carte'), dans(p.get('difficulte'), diffs, 'difficulte')
 
 
-def verifier_envoi(p):
-    """Contrôle strict d'un envoi ; renvoie un dictionnaire prêt à ranger."""
+def verifier_envoi(p, aujourdhui=None):
+    """Contrôle strict d'un envoi ; renvoie un dictionnaire prêt à ranger. `aujourdhui` : date du serveur."""
     if not isinstance(p, dict):
         raise Refus(400, 'forme', 'Demande incorrecte.')
     permis = {'pseudo', 'enfant', 'classement', 'carte', 'difficulte', 'valeur', 'tour', 'mode', 'vagues'}
@@ -244,7 +266,18 @@ def verifier_envoi(p):
         if set(p) & {'tour', 'mode', 'vagues'}:
             raise Refus(400, 'forme', 'Demande incorrecte.')
         _, cle_carte, cle_diff = liste_de(classement, p)
-        if classement == 'labyrinthe':
+        if classement == 'defi':
+            if p.get('difficulte') not in (None, ''):
+                raise Refus(400, 'forme', 'Demande incorrecte.')
+            jour = aujourdhui or date.today()
+            if cle_carte not in (semaine_iso(jour), semaine_iso(jour - timedelta(weeks=1))):
+                raise Refus(400, 'semaine', 'Ce n’est pas le défi de la semaine : vérifie la date de l’appareil.')
+            valeur = entier(p.get('valeur'), b['defi']['valeurMin'], b['defi']['valeurMax'])
+            # défaite : des vagues entières (× 100, 19 au plus), aucune vie ; victoire : 20 vagues et au moins une vie
+            if not (valeur > 2000 or (valeur < 2000 and valeur % 100 == 0)):
+                raise Refus(400, 'valeur', 'Ce résultat n’est pas possible.')
+            score = valeur
+        elif classement == 'labyrinthe':
             if p.get('carte') not in (None, ''):
                 raise Refus(400, 'forme', 'Demande incorrecte.')
             valeur = entier(p.get('valeur'), b['labyrinthe']['vaguesMin'], b['labyrinthe']['vaguesMax'])
@@ -314,6 +347,16 @@ class Hall:
             c.executescript(SCHEMA)
         self.limite = Limite(REGLES['limiteParIp']['envois'], REGLES['limiteParIp']['secondes'])
         self.jeton_chemin = os.environ.get('HALL_JETON') or os.path.join(dossier or '.', 'admin.jeton')
+        c = self.base()
+        try:
+            self.purger(c, date.today())
+        finally:
+            c.close()
+
+    def purger(self, c, aujourdhui):
+        """Efface les semaines de défi trop anciennes."""
+        limite = semaine_limite(aujourdhui)
+        return c.execute("DELETE FROM entrees WHERE classement='defi' AND carte < ?", (limite,)).rowcount
 
     def base(self):
         c = sqlite3.connect(self.chemin, timeout=5, isolation_level=None)
@@ -328,12 +371,13 @@ class Hall:
         return n + 1
 
     def envoyer(self, payload, jour=None):
-        e = verifier_envoi(payload)
-        cle = e['pseudo'].casefold()
         jour = jour or date.today().isoformat()
+        e = verifier_envoi(payload, date.fromisoformat(jour))
+        cle = e['pseudo'].casefold()
         c = self.base()
         try:
             c.execute('BEGIN IMMEDIATE')
+            self.purger(c, date.fromisoformat(jour))
             liste = (cle, e['enfant'], e['classement'], e['carte'], e['difficulte'])
             ancien = c.execute('SELECT id, score, valeur FROM entrees WHERE cle=? AND enfant=? AND classement=? '
                                'AND carte=? AND difficulte=?', liste).fetchone()
@@ -362,12 +406,14 @@ class Hall:
             c.close()
         return {'place': place, 'valeur': valeur, 'ameliore': ameliore}
 
-    def lire(self, params):
+    def lire(self, params, aujourdhui=None):
         """params : dictionnaire de textes (classement, carte, difficulte, enfant)."""
         classement, carte, diff = liste_de(params.get('classement'), params)
         enfant = params.get('enfant', '0')
         if enfant not in ('0', '1'):
             raise Refus(400, 'forme', 'Demande incorrecte.')
+        if classement == 'defi' and carte < semaine_limite(aujourdhui or date.today()):
+            return {'entrees': []}   # trop vieille : jamais montrée, même avant d'être effacée
         c = self.base()
         try:
             lignes = c.execute(

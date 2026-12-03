@@ -76,6 +76,7 @@
     "labyrinthe"
   ],
   "bornes": {
+    "defi": { "valeurMin": 1, "valeurMax": 2040, "semaines": 8 },
     "labyrinthe": {
       "vaguesMin": 1,
       "vaguesMax": 200

@@ -6,6 +6,7 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+from datetime import date
 
 import hall
 from hall import Hall, Refus, REGLES
@@ -358,6 +359,54 @@ class Coherence(unittest.TestCase):
             src = f.read()
         for t in REGLES['tours']:
             self.assertRegex(src, rf'\n  {t}: \{{')
+
+
+class Defi(Base):
+    JOUR = '2026-12-03'   # semaine 2026-S49
+
+    def defi(self, semaine='2026-S49', valeur=1200, pseudo='Alice', **k):
+        return {'pseudo': pseudo, 'enfant': False, 'classement': 'defi', 'carte': semaine, 'valeur': valeur, **k}
+
+    def refus_defi(self, payload, code):
+        with self.assertRaises(Refus) as r:
+            self.hall.envoyer(payload, jour=self.JOUR)
+        self.assertEqual(r.exception.code, code)
+
+    def lire_defi(self, enfant, jour=JOUR):
+        return self.hall.lire({'classement': 'defi', 'carte': '2026-S49', 'enfant': enfant}, date.fromisoformat(jour))['entrees']
+
+    def test_vieille_semaine_jamais_montree(self):
+        self.hall.envoyer(self.defi(), jour=self.JOUR)
+        self.assertEqual(len(self.lire_defi('0', '2027-01-28')), 1)
+        self.assertEqual(self.lire_defi('0', '2027-02-04'), [])
+
+    def test_semaine_en_cours_et_precedente(self):
+        self.assertEqual(self.hall.envoyer(self.defi(), jour=self.JOUR)['place'], 1)
+        self.assertEqual(self.hall.envoyer(self.defi('2026-S48', pseudo='Bob'), jour=self.JOUR)['place'], 1)
+        self.assertEqual(self.hall.envoyer(self.defi(valeur=2040, pseudo='Carl'), jour=self.JOUR)['place'], 1)
+        lu = self.lire_defi('0')
+        self.assertEqual([e['pseudo'] for e in lu], ['Carl', 'Alice'])
+        self.assertEqual(self.lire_defi('1'), [])
+
+    def test_refus(self):
+        self.refus_defi(self.defi('2026-S46'), 'semaine')
+        self.refus_defi(self.defi('2026-S50'), 'semaine')
+        self.refus_defi(self.defi(valeur=2041), 'valeur')
+        self.refus_defi(self.defi(valeur=0), 'valeur')
+        for impossible in (99, 1999, 2000):
+            self.refus_defi(self.defi(valeur=impossible), 'valeur')
+        self.refus_defi(self.defi('prairie'), 'carte')
+        self.refus_defi(self.defi('2026-S49\n'), 'carte')
+        self.refus_defi(self.defi(difficulte='normal'), 'forme')
+
+    def test_vieilles_semaines_effacees(self):
+        self.hall.envoyer(self.defi(), jour=self.JOUR)
+        self.hall.envoyer(camp(), jour=self.JOUR)
+        self.hall.envoyer(self.defi('2027-S04', pseudo='Bob'), jour='2027-01-28')   # 8 semaines après : encore là
+        self.assertEqual(len(self.hall.liste('defi')), 2)
+        self.hall.envoyer(self.defi('2027-S05', pseudo='Bob'), jour='2027-02-04')
+        self.assertEqual(sorted(r['carte'] for r in self.hall.liste('defi')), ['2027-S04', '2027-S05'])
+        self.assertEqual(len(self.hall.liste('campagne')), 1)
 
 
 if __name__ == '__main__':

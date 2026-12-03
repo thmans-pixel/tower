@@ -3,7 +3,7 @@
 import { TOURS, ORDRE_TOURS, CIBLAGES, statsTour, prixDirect } from '../data/tours.js';
 import { ENNEMIS, VOIENT_INVISIBLE } from '../data/ennemis.js';
 import { T, W, COLS, ROWS } from '../sim/const.js';
-import { composition, peutAppeler, bonusAppel, prixAmelioration, prixRevente, statsEffectives, enVague, magePres, revenuTresor, scoreMutateurs } from '../sim/partie.js';
+import { composition, peutAppeler, bonusAppel, prixAmelioration, prixRevente, statsEffectives, enVague, magePres, revenuTresor, scoreMutateurs, tourPermise } from '../sim/partie.js';
 import { spriteTour } from '../render/sprites.js';
 import { spriteMur } from '../render/labyrinthe.js';
 import { LABYRINTHE, ZONES } from '../data/labyrinthe.js';
@@ -13,6 +13,7 @@ import { ficheTour, fichePouvoir, encadreNiveau2, ficheSpecialisation } from './
 import { DIFFICULTES, ORDRE_DIFFICULTES, ORDRE_PRESTIGES, estPrestige } from '../data/difficultes.js';
 import { estDebloquee, meilleuresEtoiles, infiniJouable, aleatoireOuvert, difficulteOuverte, cleMutateurs, ORDRE_CARTES } from '../sim/progression.js';
 import { MUTATEURS, ORDRE_MUTATEURS, bonusMutateurs } from '../data/mutateurs.js';
+import { scoreDefi } from '../sim/defi.js';
 import { THEMES, LONGUEURS } from '../sim/generateur.js';
 import { codeProgression, lireCode } from '../sim/transfert.js';
 import { CARTES } from '../data/cartes.js';
@@ -292,14 +293,14 @@ export class Interface {
 
   /** Écran des cartes : difficulté, puis une carte par case, avec ses étoiles ou son cadenas. */
   /** `mode` : 'campagne', 'aleatoire' ou 'infini' ; `alea` : réglages et vignette de la carte aléatoire. */
-  listeCartes(cartes, vignette, prog, mode = 'campagne', alea = null, laby = null, mutateurs = []) {
+  listeCartes(cartes, vignette, prog, mode = 'campagne', alea = null, laby = null, mutateurs = [], defi = null) {
     this.listeMutateurs(mode, mutateurs);
     const diff = prog.difficulte;
     $('case-enfant').checked = !!prog.enfant;
     const infini = mode === 'infini';
     const modes = $('choix-mode');
     const offerts = [['campagne', 'Campagne', 'cartes à gagner'],
-      ...(aleatoireOuvert(prog) ? [['aleatoire', 'Carte aléatoire', 'un chemin neuf']] : []),
+      ...(aleatoireOuvert(prog) ? [['aleatoire', 'Carte aléatoire', 'un chemin neuf'], ['defi', 'Défi de la semaine', 'le même pour tous']] : []),
       ...(prog.infiniOuvert ? [['infini', 'Mode infini', 'vagues sans fin']] : []),
       ['labyrinthe', 'Labyrinthe', 'votre parcours']];
     modes.hidden = offerts.length < 2;
@@ -314,8 +315,10 @@ export class Interface {
       return `<button data-diff="${d}" class="${d === diff ? 'actif' : ''}${x.prestige ? ' prestige' : ''}" aria-pressed="${d === diff}"${ouverte ? '' : ' disabled'}>${ouverte ? '' : '🔒 '}${x.nom}<small>${ouverte ? sous : x.prestige === 1 ? 'gagnez en Difficile' : 'gagnez le prestige précédent'}</small></button>`;
     }).join('');
     for (const b of $('choix-difficulte').querySelectorAll('button')) b.onclick = () => this.a.difficulte(b.dataset.diff);
+    $('choix-difficulte').hidden = mode === 'defi';
     const zone = $('liste-cartes');
     zone.innerHTML = '';
+    if (mode === 'defi' && defi) { this.ecranDefi(zone, prog, defi); return; }
     if (mode === 'aleatoire' && alea) { this.ecranAleatoire(zone, prog, alea, mutateurs); return; }
     if (mode === 'labyrinthe' && laby) { this.ecranLabyrinthe(zone, prog, laby); return; }
     const etoiles = (n) => '<span class="etoiles">' + [1, 2, 3].map((i) => (i <= n ? '★' : '<span class="eteinte">★</span>')).join('') + '</span>';
@@ -383,6 +386,27 @@ export class Interface {
     };
     $('b-jouer-alea').onclick = () => this.a.jouerAleatoire();
     $('b-creer-carte').onclick = () => this.a.creerCarte();
+  }
+
+  /** Défi de la semaine (spec 026, lot 6) : les règles tirées pour la semaine et le meilleur score de l'appareil. */
+  ecranDefi(zone, prog, { regles: d, vignette }) {
+    const meilleur = prog.defi[d.semaine];
+    const [annee, numero] = d.semaine.split('-S');
+    zone.innerHTML = `<div class="alea">
+      <div class="alea-apercu"></div>
+      <div class="alea-reglages">
+        <div class="etiquette">Semaine ${Number(numero)} · ${annee}</div>
+        <p class="alea-note">${CARTES[d.theme].nom} · ${DIFFICULTES[d.difficulte].nom} · ${d.carte.vagues.length} vagues</p>
+        <div class="etiquette">Tours permises</div>
+        <ul class="defi-regles">${d.tours.map((t) => `<li><b>${TOURS[t].nom}</b></li>`).join('')}</ul>
+        <div class="etiquette">Mutateurs</div>
+        <ul class="defi-regles">${d.mutateurs.map((m) => `<li><b>${MUTATEURS[m].nom}</b> : ${MUTATEURS[m].effet}</li>`).join('')}</ul>
+        <p class="alea-note">Score : 100 points par vague repoussée, plus les vies restantes. Essais illimités, le meilleur compte.</p>
+        <span class="record">Meilleur score : ${meilleur ? nb(meilleur) : 'aucun'}</span>
+        <button id="b-jouer-defi" class="grand">Jouer le défi</button>
+      </div></div>`;
+    if (vignette) zone.querySelector('.alea-apercu').appendChild(vignette);
+    $('b-jouer-defi').onclick = () => this.a.jouerDefi();
   }
 
   /** Labyrinthe (spec 016) : les règles en bref, l'aperçu du terrain tiré au sort, puis Jouer. */
@@ -460,7 +484,7 @@ export class Interface {
   fin(s, bilan = {}) {
     $('fin-titre').textContent = s.fin === 'victoire' ? 'Victoire !' : s.labyrinthe ? 'Plus de vies…' : s.infini ? 'Fin de la partie sans fin' : 'Le château est tombé';
     const et = $('fin-etoiles');
-    et.hidden = s.fin !== 'victoire' || !!s.labyrinthe;
+    et.hidden = s.fin !== 'victoire' || !!s.labyrinthe || !!s.defi;
     et.innerHTML = [1, 2, 3].map((i) => (i <= (bilan.etoiles || 0) ? '★' : '<span class="eteinte">★</span>')).join('');
     const msg = [...(bilan.nouvelles || []).map((n) => `Nouvelle carte : ${n} !`), ...(bilan.infini ? ['Mode infini débloqué !'] : []),
       ...(bilan.record ? ['Nouveau record !'] : [])];
@@ -468,14 +492,14 @@ export class Interface {
     $('fin-nouveau').textContent = msg.join(' ');
     const lignes = [
       ['Difficulté', DIFFICULTES[s.difficulte]?.nom || ''],
-      ...(s.carte.def.aleatoire ? [['Carte', `n° ${s.carte.def.aleatoire.graine}`]] : []),
+      ...(s.defi ? [['Défi', `semaine ${Number(s.defi.slice(6))}`], ['Score', nb(scoreDefi(s))]] : s.carte.def.aleatoire ? [['Carte', `n° ${s.carte.def.aleatoire.graine}`]] : []),
       ...(s.carte.def.dessinee ? [['Carte', 'créée à la main']] : []),
       s.labyrinthe ? ['Vagues jouées', String(s.vague)] : s.infini ? ['Vagues repoussées', String(scoreInfini(s))] : ['Vague atteinte', `${s.vague} / ${s.nbVagues}`],
       s.labyrinthe ? ['Vies', `${s.vies} / ${s.labyrinthe.objectif}`] : ['Vies restantes', `${s.vies} / ${s.viesDepart}`],
       [s.labyrinthe ? 'Mises à terre' : 'Ennemis abattus', nb(s.abattus)],
       ['Or gagné', nb(s.orGagne)],
       ...(s.mutateurs.length ? [['Mutateurs', s.mutateurs.map((m) => MUTATEURS[m].nom).join(', ')]] : []),
-      ...(s.mutateurs.length && s.fin === 'victoire' ? [['Score', `${nb(scoreMutateurs(s))} (${s.vies} vies + ${bonusMutateurs(s.mutateurs)} %)`]] : []),
+      ...(!s.defi && s.mutateurs.length && s.fin === 'victoire' ? [['Score', `${nb(scoreMutateurs(s))} (${s.vies} vies + ${bonusMutateurs(s.mutateurs)} %)`]] : []),
       ['Durée', `${Math.floor(s.temps / 60)} min ${String(Math.floor(s.temps % 60)).padStart(2, '0')} s`],
     ];
     $('fin-bilan').innerHTML = lignes.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
@@ -566,7 +590,8 @@ export class Interface {
 
     for (const b of document.querySelectorAll('.outil')) {
       const sorte = b.dataset.sorte;
-      if (sorte === 'mur' && b.hidden === maze) b.hidden = !maze;
+      const cachee = sorte === 'mur' ? !maze : !tourPermise(s, sorte);   // défi : seules les tours de la semaine
+      if (b.hidden !== cachee) b.hidden = cachee;
       b.classList.toggle('actif', ui.construction === sorte);
       b.classList.toggle('verrou', ui.verrou === sorte);
       const px = sorte === 'mur' ? LABYRINTHE.prixMur : ui.niveauPose === '1' ? TOURS[sorte].prix : prixDirect(sorte);

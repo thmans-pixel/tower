@@ -291,12 +291,12 @@ Chacun se vérifie par un test automatique (`npm test`) ou une manipulation pré
 24. [x] Le joueur automatique « posé » gagne la Prairie en Normal en Budget fixe. — *`simulate`, valeur notée.*
 
 **Lot 6**
-25. [ ] `defiDeLaSemaine('2026-S49')` donne toujours le même défi ; deux semaines voisines donnent des défis différents.
+25. [x] `defiDeLaSemaine('2026-S49')` donne toujours le même défi ; deux semaines voisines donnent des défis différents.
     — *Test.*
-26. [ ] Dans un défi, une tour non permise est absente de la boutique et `poser` la refuse. — *Test + manipulation.*
-27. [ ] Le serveur accepte un score de défi de la semaine en cours, refuse celui d'il y a 3 semaines et une valeur au-dessus
+26. [~] Dans un défi, une tour non permise est absente de la boutique et `poser` la refuse. — *Test + manipulation.*
+27. [x] Le serveur accepte un score de défi de la semaine en cours, refuse celui d'il y a 3 semaines et une valeur au-dessus
     de la borne ; les semaines de plus de 8 semaines sont effacées. — *Tests du serveur.*
-28. [ ] L'onglet « Défi » du hall montre la semaine en cours, enfants à part. — *Manipulation sur `tools/serveur.py` + hall local.*
+28. [~] L'onglet « Défi » du hall montre la semaine en cours, enfants à part. — *Manipulation sur `tools/serveur.py` + hall local.*
 
 **Lot 7**
 29. [ ] Le code de course d'une partie se relit en la même carte, difficulté, mutateurs et fil ; un code abîmé est refusé
@@ -410,7 +410,7 @@ Puis spec 027 : multijoueur en ligne (coop, duel), code de salon.
   Tests : `tests/poison-phare.test.js` ; `tools/hall/test_hall.py` (`test_nouvelles_tours`).
 - **Écarts** : critères 14 et 15 à moitié (`[~]`) : les touches 9 et 0 et la Garnison viennent au lot 3b ; le test de liste commune
   jeu / serveur est déjà en place. « Spectres d'abord » est proposé à toutes les tours dès qu'un Phare est posé (pas seulement près de lui).
-- **Serveur à mettre à jour avant le jeu** : `regles.json` change (`sudo bash /var/lib/tower/source/tools/hall/mettre-a-jour.sh`).
+- **Serveur à mettre à jour avant le jeu** : `regles.json` change (`sudo bash /var/lib/tower/source/tools/deploiement/mettre-a-jour.sh <dossier du site>`).
 - **À vérifier à la main** : critère 14 au clavier AZERTY ; aspect des deux sprites, du faisceau du Phare et des bulles de poison ;
   boutique sur deux rangées (largeur ≤ 860 px et mobile) ; équilibre réel du Poison (chiffres de départ, le joueur automatique ne le pose pas).
 - Repères du joueur automatique inchangés (Prairie posé perd vague 18, pressé 20). `npm test` : les 6 mêmes fichiers en échec
@@ -429,7 +429,7 @@ Puis spec 027 : multijoueur en ligne (coop, duel), code de salon.
   soldat ; dégâts des soldats « par soldat » ; pas de soin des soldats blessés (seul un groupe détruit revient plein) ; « 50 au plus » de la
   Banque s'entend pour le versement entier ; les soldats d'une Garnison redisent « Renforts ! » à chaque retour.
 - **Écart** : critère 14 reste `[~]` (touches 9 et 0 au clavier AZERTY à essayer à la main).
-- **Serveur à mettre à jour avant le jeu** : `regles.json` change (`sudo bash /var/lib/tower/source/tools/hall/mettre-a-jour.sh`).
+- **Serveur à mettre à jour avant le jeu** : `regles.json` change (`sudo bash /var/lib/tower/source/tools/deploiement/mettre-a-jour.sh <dossier du site>`).
 - **À vérifier à la main** : aspect des deux sprites, des soldats en 3 et en 2, du bouton « Déplacer les soldats », boutique à dix boutons
   (étroit, mobile) ; équilibre réel (le joueur automatique ne les pose pas : repères inchangés, Prairie posé perd vague 18, pressé 20).
 
@@ -482,3 +482,21 @@ Puis spec 027 : multijoueur en ligne (coop, duel), code de salon.
   porte sur le premier chemin seulement ; la seconde entrée s'arrête dès qu'elle touche le chemin.
 - **Reste à vérifier à la main** (critère 34) : tracer à la souris et au doigt, copier le code, le relire sur un autre appareil ; taille
   des cases sur téléphone en portrait.
+
+### Lot 6 — Défi de la semaine (2026-12-03)
+- **Fait** : `src/data/defis.js`, `src/sim/defi.js` (`semaineISO`, `defiDeLaSemaine`, `nouvellePartieDefi`, `scoreDefi`) ;
+  `options.tours` (`tourPermise`, refus `interdite`) ; mode « Défi de la semaine » sur l'écran des cartes ; boutique réduite aux
+  tours permises ; écran de fin avec le score ; record local `progression.defi` (8 semaines, hors code de transfert) ; classement
+  `defi` au hall (onglet « Défi », cette semaine et la précédente) ; serveur : semaine en cours ou précédente, borne, effacement des
+  semaines de plus de 8 semaines (au démarrage et à chaque envoi). Tests : `tests/defi.test.js`, classe `Defi` du serveur.
+  Envoi et lecture essayés sur un hall local (port 8039).
+- **Écart** : borne du score à **2 040** et non 2 030 : Normal donne 20 vies, soit 40 avec « Or ÷ 2, vies × 2 ».
+- **Choix à valider** : l'une des tours permises est toujours le Mage ou la Tempête (volants et spectres) ; le thème tourne
+  Prairie, Désert, Montagne ; la semaine vient de la date de l'appareil ; une défaite envoie aussi son score ; la Tour d'or n'est
+  jamais proposée avec « Budget fixe ».
+- **Pas vérifié** : qu'un défi puisse se gagner (le joueur automatique ne sait pas jouer avec 2 ou 3 tours imposées).
+- **Reste à vérifier à la main** (critères 26 et 28) : écran du défi, boutique à 2 ou 3 boutons (mobile compris), onglet « Défi ».
+- **Relecture `gardien-enfants`** : sans risque ; trois points mineurs corrigés (vieille semaine jamais montrée, seuls les scores
+  possibles acceptés, message quand la date de l'appareil est fausse). Les copies `.avant-vidage-*` du hall gardent les pseudos sans
+  limite de durée (existait avant ce lot).
+- **Serveur à mettre à jour avant le jeu** : `tools/deploiement/mettre-a-jour.sh <dossier du site>`.
