@@ -14,8 +14,8 @@ function couverture(s, c, r, portee) {
   return n;
 }
 
-export function jouer({ carte = 'prairie', difficulte = 'normal', maxTours = 20, plan = ['archers', 'archers', 'mage', 'canon', 'givre', 'mage', 'baliste', 'tempete'], presse = false, max = 60 * 60 * 30 } = {}) {
-  const s = nouvellePartie(carte, difficulte);
+export function jouer({ mutateurs = [], carte = 'prairie', difficulte = 'normal', maxTours = 20, plan = ['archers', 'archers', 'mage', 'canon', 'givre', 'mage', 'baliste', 'tempete'], presse = false, max = 60 * 60 * 30 } = {}) {
+  const s = nouvellePartie(carte, difficulte, { mutateurs });
   const places = [];
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (peutPoser(s, c, r)) places.push([c, r, couverture(s, c, r, 125)]);
   places.sort((a, b) => b[2] - a[2]);

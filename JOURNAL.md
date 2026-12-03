@@ -47,3 +47,10 @@ Fichiers : src/data/talents.js, src/sim/{talents,partie}.js, src/ui/interface.js
 Piège : Node 16 de thnas sans `structuredClone` : 6 fichiers de tests échouent avant comme après (à lancer avec Node ≥ 17). Noms des talents inventés : à valider.
 Prochaine étape : essayer au navigateur (badge, étoiles, Salve, Carreau royal), puis `/realiser 026 lot 5` (mutateurs, budget fixe).
 
+
+## 2026-12-03 — thnas — spec 026 lot 5 : mutateurs et budget fixe
+Fait : 6 mutateurs (cases à cocher), score et record local, rien au hall, tests ; Budget fixe réglé à × 20 (× 6 perdait vague 16).
+État : fini côté logique ; écran non essayé (pas de navigateur) ; branche empilée sur le lot 4, non poussée.
+Fichiers : src/data/mutateurs.js, src/sim/{partie,progression,hall}.js, src/main.js, src/ui/interface.js, src/render/vue.js, index.html, style.css, tests/mutateurs.test.js.
+Piège : `infini.test.js` (équilibre Montagne) échoue depuis la spec 025 ; Node 16 : `NODE_OPTIONS=--require` d'un petit `structuredClone` fait passer les autres.
+Prochaine étape : essayer au navigateur les lots 4 et 5, PR des lots 3b, 4, 5, puis `/realiser 026 lot 6` (défi, relecture gardien-enfants).

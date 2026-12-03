@@ -11,12 +11,14 @@ import { appliquerTalents, pointsLibres, etoiles } from './talents.js';
 import { DIFFICULTES, estPrestige } from '../data/difficultes.js';
 import { genererVague } from '../data/vagues.js';
 import { LABYRINTHE } from '../data/labyrinthe.js';
+import { MUTATEURS, filtrerMutateurs, bonusMutateurs } from '../data/mutateurs.js';
 import { construireCarte, positionSur, centre, LIBRE, CHEMIN } from './carte.js';
 import { genererLabyrinthe, carteLabyrinthe, majChemin, cheminLabyrinthe, passageAPied, trajetDeChemin, zoneMonstre, zoneTour, cle } from './labyrinthe.js';
 
 /**
  * `options.infini` : mode infini (vagues générées sans fin, score = vagues terminées).
  * `idCarte === 'labyrinthe'` : mode labyrinthe (spec 016), terrain tiré de `options.graine`.
+ * `options.mutateurs` : noms de src/data/mutateurs.js (spec 026, lot 5) ; ignorés en labyrinthe et en mode infini.
  */
 export function nouvellePartie(idCarte = 'prairie', difficulte = 'normal', options = {}) {
   // Une carte de la campagne par son nom, ou une carte aléatoire déjà décrite (src/sim/generateur.js).
@@ -51,9 +53,29 @@ export function nouvellePartie(idCarte = 'prairie', difficulte = 'normal', optio
     prochainId: 1,
     evenements: [],
   };
+  appliquerMutateurs(s, maze || s.infini ? [] : filtrerMutateurs(options.mutateurs), def, diff);
   if (maze) recalculerChemin(s);
   return s;
 }
+
+/** Les effets passent par des multiplicateurs de la partie (`multVitesse`, `multPortee`, `multGain`…). */
+function appliquerMutateurs(s, liste, def, diff) {
+  Object.assign(s, { mutateurs: liste, multPortee: 1, multBonus: 1, budgetFixe: false, bossTous: 0 });
+  let or = 1, depart = 1;
+  for (const nom of liste) {
+    const m = MUTATEURS[nom];
+    if (m.vitesse) s.multVitesse *= m.vitesse;
+    if (m.portee) s.multPortee *= m.portee;
+    if (m.bossTous) s.bossTous = m.bossTous;
+    if (m.or) { or *= m.or; s.multGain *= m.or; s.multBonus *= m.or; }
+    if (m.vies) { s.vies *= m.vies; s.viesDepart *= m.vies; }
+    if (m.orDepart) { depart *= m.orDepart; s.budgetFixe = true; }
+  }
+  if (liste.length) s.or = Math.round(def.orDepart * diff.or * or * depart);
+}
+
+/** Score d'une partie gagnée avec mutateurs : vies restantes × (100 + somme des bonus) / 100, arrondi ; 0 sinon. */
+export const scoreMutateurs = (s) => (s.fin === 'victoire' && s.mutateurs.length ? Math.round((s.vies * (100 + bonusMutateurs(s.mutateurs))) / 100) : 0);
 
 const ev = (s, type, donnees = {}) => s.evenements.push({ type, ...donnees });
 
@@ -314,6 +336,7 @@ export function vendre(s, id) {
   if (s.labyrinthe && !enVague(s)) appliquerPrevus(s);
   const i = s.tours.findIndex((x) => x.id === id);
   if (i < 0 || s.fin) return { ok: false, raison: 'impossible' };
+  if (s.mutateurs.includes('sansRevente')) return { ok: false, raison: 'mutateur' };
   const t = s.tours[i];
   const gain = prixRevente(t);
   if (s.labyrinthe && enVague(s)) {
@@ -342,7 +365,7 @@ export function cibler(s, id, mode) {
 export const peutAppeler = (s) => !s.fin && !s.lancement && s.vague < s.nbVagues && (!s.labyrinthe || s.ennemis.length === 0);
 
 /** Bonus d'or si l'on appelle la vague suivante maintenant. */
-export const bonusAppel = (s) => (s.compte !== null ? Math.ceil(s.compte) * BONUS_AVANCE : 0);
+export const bonusAppel = (s) => (s.compte !== null && !s.budgetFixe ? Math.floor(Math.ceil(s.compte) * BONUS_AVANCE * s.multBonus) : 0);
 
 export function appelerVague(s) {
   if (!peutAppeler(s)) return { ok: false };
@@ -370,7 +393,11 @@ const effectifDe = (s, sorte, nombre) => (s.multNombre > 1 && !ENNEMIS[sorte].bo
 /** Groupes de la vague n : ceux de la carte, ou tirés au hasard (à graine) en mode infini. */
 function vagueN(s, n) {
   if (s.labyrinthe) return genererVague(s.carte.def.graine, n, LABYRINTHE.tailleVagues);
-  return s.infini ? genererVague(s.carte.def.graine, n) : s.carte.def.vagues[n - 1];
+  if (s.infini) return genererVague(s.carte.def.graine, n);
+  const v = s.carte.def.vagues[n - 1];
+  if (!v || !s.bossTous || n % s.bossTous) return v;
+  const milieu = Math.floor(v.length / 2);   // mutateur : un Ogre en plus, au milieu de la vague
+  return [...v.slice(0, milieu), ['ogre', 1, 2], ...v.slice(milieu)];
 }
 
 /** Score du mode infini : nombre de vagues entièrement repoussées (lancées, et plus aucun de leurs ennemis). */
@@ -751,7 +778,9 @@ export const magePres = (s, t) => s.tours.some((m) => m.sorte === 'mage' && Math
 
 /** Caractéristiques d'une tour, avec l'effet de la zone sur laquelle elle est construite (labyrinthe). */
 export function statsEffectives(s, t) {
-  const n = appliquerTalents(statsTour(t), t);   // étoiles et talents (spec 026, lot 4)
+  let n = appliquerTalents(statsTour(t), t);   // étoiles et talents (spec 026, lot 4)
+  // Brouillard : tout ce qui se mesure en portée ; le rayon de déplacement des soldats d'une Garnison reste entier.
+  if (s.multPortee !== 1 && n.portee && !n.garnison) n = { ...n, portee: n.portee * s.multPortee };
   const z = s.labyrinthe ? zoneTour(s.carte, t) : null;
   const enchante = t.sorte === 'archers' && magePres(s, t);   // Flèches enchantées (spec 026)
   if (!z && !enchante) return n;
@@ -772,7 +801,7 @@ export function statsEffectives(s, t) {
 export function reveleParPhare(s, e) {
   for (const p of s.tours) {
     if (p.sorte !== 'phare' || p.hs > 0) continue;
-    if (Math.hypot(p.x - e.x, p.y - e.y) <= statsTour(p).portee) return true;
+    if (Math.hypot(p.x - e.x, p.y - e.y) <= statsTour(p).portee * s.multPortee) return true;
   }
   return false;
 }
@@ -783,7 +812,7 @@ function signal(s, e) {
   for (const p of s.tours) {
     if (p.sorte !== 'phare' || p.niveau !== 2 || p.variante !== 'b' || p.hs > 0) continue;
     const n = statsTour(p);
-    if (Math.hypot(p.x - e.x, p.y - e.y) <= n.portee) part = Math.max(part, n.signal);
+    if (Math.hypot(p.x - e.x, p.y - e.y) <= n.portee * s.multPortee) part = Math.max(part, n.signal);
   }
   return part;
 }
@@ -1154,12 +1183,13 @@ export function choisirTalent(s, id, talent) {
 function noterTue(s, e) {
   for (const t of s.tours) {
     if (t.sorte !== 'tresor' || t.niveau < 2 || t.variante !== 'b') continue;
-    if (Math.hypot(t.x - e.x, t.y - e.y) <= statsTour(t).revenu.rayon) t.tues = (t.tues || 0) + 1;
+    if (Math.hypot(t.x - e.x, t.y - e.y) <= statsTour(t).revenu.rayon * s.multPortee) t.tues = (t.tues || 0) + 1;
   }
 }
 
 /** Or versé par une Tour d'or à la fin d'une vague (entier). */
 export function revenuTresor(s, t) {
+  if (s.budgetFixe) return 0;
   const r = statsTour(t).revenu;
   let or = r.base;
   if (r.part) or += Math.floor(s.or * r.part);
@@ -1190,6 +1220,7 @@ function metAterre(s, e, tour) {
 
 /** Or des monstres et bonus de fin de vague, × 0,8 : compense la prime de la meilleure tour (0,8 × 1,25 = 1). Les restes s'additionnent. */
 function orCompense(s, base) {
+  if (s.budgetFixe) return 0;   // Budget fixe : plus aucun revenu (la prime, calculée sur ces gains, tombe à zéro)
   const total = base * COMPENSATION_OR * s.multGain + s.resteOr;   // `multGain` : or des monstres et bonus de fin, plus généreux en prestige (spec 023)
   const gain = Math.floor(total + 1e-9);
   s.resteOr = total - gain;

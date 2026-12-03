@@ -16,6 +16,7 @@ const CARTES_CLASSEES = ['prairie', 'desert', 'montagne'];
 export function scoreHall(s, idCarte) {
   if (!s || !s.fin) return [];
   if (reglagesModifies() || reglagesToursModifies()) return [];   // spec 025 : chiffres d'essai, rien ne part au hall
+  if (s.mutateurs && s.mutateurs.length) return [];   // spec 026 : les mutateurs ont leur record sur l'appareil seulement
   if (!ORDRE_DIFFICULTES.includes(s.difficulte) && !estPrestige(s.difficulte)) return [];   // spec 023 : les prestiges sont classés
   const maze = !!s.labyrinthe;
   if (!maze && !CARTES_CLASSEES.includes(idCarte)) return [];   // carte aléatoire : jamais classée

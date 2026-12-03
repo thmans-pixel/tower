@@ -206,6 +206,14 @@ h2 { margin: 0 0 14px; font-size: 32px; line-height: 1.05; color: var(--or); }
 .difficultes small { display: block; font-size: 13px; opacity: .85; font-family: var(--texte-police); }
 .difficultes[hidden] { display: none; }
 .record { color: var(--or); font-weight: 700; font-size: 15px; }
+.mutateurs { margin: -4px 0 14px; }
+.mutateurs[hidden], #liste-mutateurs[hidden] { display: none; }
+.mutateurs > .petit.actif { background: var(--or); color: var(--nuit); font-weight: 700; }
+#liste-mutateurs { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px; margin-top: 8px; text-align: left; }
+#liste-mutateurs label { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border: 2px solid var(--bois3); border-radius: 4px; background: var(--nuit); cursor: pointer; }
+#liste-mutateurs input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--or); }
+#liste-mutateurs b { font-size: 16px; }
+#liste-mutateurs small { display: block; color: var(--doux); font: 14px var(--texte-police); }
 .alea { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; text-align: left; margin-bottom: 16px; }
 .alea-apercu canvas { width: 100%; aspect-ratio: 3 / 2; image-rendering: pixelated; border: 3px solid var(--nuit); border-radius: 4px; display: block; }
 .alea-reglages .difficultes { justify-content: flex-start; margin: 4px 0 10px; }
