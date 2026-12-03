@@ -1,4 +1,4 @@
-// Jouer à deux (spec 027) : créer ou rejoindre un salon, accord de l'hôte. C'est le seul fichier du jeu qui ouvre une
+// Jouer à deux (spec 027) : créer ou rejoindre un salon, accord de l'hôte, puis relais des messages de la partie. C'est le seul fichier du jeu qui ouvre une
 // connexion vers le serveur de salons (`/api/salon`). Tout ce qui vient de l'autre joueur n'entre dans la page que par
 // textContent.
 import { pseudoEnfant, pseudoEnfantEnvoyable, pseudoValide } from '../sim/hall.js';
@@ -10,7 +10,11 @@ const $ = (id) => document.getElementById(id);
 const texte = (v) => String(v ?? '').slice(0, PSEUDO_MAX);
 
 export class SalonUi {
-  /** `actions` : { progression(), retenir(changements), son(nom) } — main.js garde la progression. */
+  /**
+   * `actions` : { progression(), retenir(changements), son(nom), bloque() (message qui interdit le jeu à deux, ou null),
+   * ensemble(hote, autre), message(d), parti() (hôte : l'invité s'en va), rompu() (la liaison est perdue),
+   * quitte() (le joueur ferme) } — main.js garde la progression et la partie.
+   */
   constructor(actions) {
     this.a = actions;
     this.ws = null;
@@ -18,6 +22,7 @@ export class SalonUi {
     this.hote = false;
     this.autre = '';
     this.demande = null;        // { n, pseudo } : la demande que l'hôte voit
+    this.lie = false;           // un invité a été accepté dans ce salon
     $('b-deux').onclick = () => this.ouvrir();
     $('b-deux-fermer').onclick = () => this.fermer();
     const repondre = (enfant) => () => { this.a.retenir({ enfant, ageRepondu: true }); this.a.son('clic'); this.preparerPseudo(); this.dessiner(); };
@@ -44,9 +49,29 @@ export class SalonUi {
   }
 
   fermer() {
+    const lie = this.lie;
     this.couper();
     $('deux').hidden = true;
     this.a.son('clic');
+    if (lie) this.a.quitte();
+  }
+
+  cacher() { $('deux').hidden = true; }
+
+  montrer() { this.dessiner(); $('deux').hidden = false; }
+
+  /** Message de la partie à deux, déjà en JSON : le serveur le passe à l'autre sans le lire. */
+  relayer(texte) {
+    if (this.etape === 'ensemble' && this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.send(`{"t":"relai","d":${texte}}`);
+  }
+
+  /** La liaison avec le salon est finie : on explique pourquoi. */
+  finir(message) {
+    const lie = this.lie;
+    this.couper();
+    this.dire(message);
+    if (lie) { this.a.rompu(); this.montrer(); }
+    else this.dessiner();
   }
 
   pseudoAuHasard() { return pseudoEnfant(Math.floor(Math.random() * 2 ** 31)); }
@@ -73,6 +98,7 @@ export class SalonUi {
     $('deux-prudence').hidden = !p.enfant;
     $('deux-demande-texte').textContent = this.demande ? `« ${this.demande.pseudo} » veut jouer avec vous.` : '';
     $('deux-avec').textContent = e === 'ensemble' ? `Vous jouez avec « ${this.autre} ».` : '';
+    $('deux-choix').textContent = e === 'ensemble' ? `« ${this.autre} » choisit la carte…` : '';
     $('b-deux-fermer').textContent = e === 'entree' ? 'Fermer' : 'Quitter';
   }
 
@@ -120,11 +146,14 @@ export class SalonUi {
     this.hote = false;
     this.autre = '';
     this.demande = null;
+    this.lie = false;
     $('b-deux-creer').disabled = $('b-deux-rejoindre').disabled = false;
   }
 
   connecter(premier) {
     this.couper();
+    const interdit = this.a.bloque();
+    if (interdit) return this.dire(interdit);
     this.dire('Connexion…');
     this.a.son('clic');
     let ws;
@@ -136,21 +165,22 @@ export class SalonUi {
     this.ws = ws;
     $('b-deux-creer').disabled = $('b-deux-rejoindre').disabled = true;
     let ouverte = false;
-    const finir = (message) => { this.couper(); this.dire(message); this.dessiner(); };
-    this.minuteur = setTimeout(() => { if (this.ws === ws) finir(INDISPONIBLE); }, DELAI);
+    this.minuteur = setTimeout(() => { if (this.ws === ws) this.finir(INDISPONIBLE); }, DELAI);
     ws.onopen = () => { if (this.ws === ws) { ouverte = true; this.envoyer(premier); } };
-    ws.onclose = () => { if (this.ws === ws) finir(ouverte ? 'La connexion est coupée.' : INDISPONIBLE); };
+    ws.onclose = () => { if (this.ws === ws) this.finir(ouverte ? 'La connexion est coupée.' : INDISPONIBLE); };
     ws.onmessage = (ev) => {
       if (this.ws !== ws) return;
       let m;
       try { m = JSON.parse(ev.data); } catch { return; }
       if (!m || typeof m !== 'object') return;
       clearTimeout(this.minuteur);
-      this.recevoir(m, premier, finir);
+      this.recevoir(m, premier);
     };
   }
 
-  recevoir(m, premier, finir) {
+  recevoir(m, premier) {
+    if (m.t === 'relai') { if (this.etape === 'ensemble') this.a.message(m.d); return; }
+    const finir = (message) => this.finir(message);
     // Le serveur a accepté le pseudo : on le garde pour la prochaine fois.
     if (m.t === 'salon' || m.t === 'attente') this.a.retenir(premier.enfant ? { pseudoEnfant: premier.pseudo } : { pseudo: premier.pseudo });
     if (m.t === 'salon') {
@@ -169,13 +199,18 @@ export class SalonUi {
       this.dire('');
       this.a.son('piece');
     } else if (m.t === 'entre') {
-      this.etape = 'ensemble'; this.autre = texte(m.autre); this.demande = null;
+      this.etape = 'ensemble'; this.lie = true; this.autre = texte(m.autre); this.demande = null;
       this.dire('');
       this.a.son('piece');
+      this.dessiner();
+      this.a.ensemble(this.hote, this.autre);
+      return;
     } else if (m.t === 'parti' && this.hote) {
       const qui = this.autre || this.demande?.pseudo || 'L’autre joueur';
+      const jouait = this.etape === 'ensemble';
       this.etape = 'ouvert'; this.autre = ''; this.demande = null;
       this.dire(`« ${qui} » est parti.`);
+      if (jouait) { this.a.parti(); this.montrer(); return; }
     } else if (m.t === 'refuse') {
       return finir('La demande a été refusée.');
     } else if (m.t === 'expire') {

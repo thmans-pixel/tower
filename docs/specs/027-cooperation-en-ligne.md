@@ -125,6 +125,9 @@ Thibault veut que deux joueurs, chacun sur son appareil, défendent **la même p
 ## État
 - Lot 1 fait (salons, installation, écran « Jouer à deux »), relu par `gardien-enfants`. La fermeture « après 5 minutes sans
   l'hôte » et le retour sont faits au lot 4 : jusque-là le salon ferme dès que l'hôte part.
+- Lot 2 fait (partie à deux en bourse commune, campagne et cartes aléatoires). En attendant le lot 4 : si l'invité part, la
+  partie de l'hôte attend en pause et reprend s'il est de nouveau accepté ; si la liaison de l'hôte coupe, elle est perdue.
+  En attendant le lot 6 : une partie à deux n'enregistre ni record ni déblocage et ne va pas au hall.
 
 ## Critères d'acceptation
 **Lot 1**
@@ -134,10 +137,10 @@ Thibault veut que deux joueurs, chacun sur son appareil, défendent **la même p
 3. [x] Le serveur n'écrit aucun fichier. — *Test + relecture.*
 
 **Lot 2**
-4. [ ] Un instantané relu donne le même affichage que la partie de l'hôte (tours, ennemis, or, vies, vague, pouvoirs). — *Test.*
-5. [ ] L'invité pose, améliore, vend, cible et lance un pouvoir ; les refus (or, case) lui reviennent avec la raison. — *Test + manipulation.*
-6. [ ] La vague part aux deux « Prêt » ou au bout du compte ; la vitesse ne monte qu'à deux. — *Test.*
-7. [ ] Un geste inconnu ou mal formé ne change rien et ne casse pas la partie. — *Test.*
+4. [x] Un instantané relu donne le même affichage que la partie de l'hôte (tours, ennemis, or, vies, vague, pouvoirs). — *Test.*
+5. [~] L'invité pose, améliore, vend, cible et lance un pouvoir ; les refus (or, case) lui reviennent avec la raison. — *Test + manipulation.*
+6. [x] La vague part aux deux « Prêt » ou au bout du compte ; la vitesse ne monte qu'à deux. — *Test.*
+7. [x] Un geste inconnu ou mal formé ne change rien et ne casse pas la partie. — *Test.*
 
 **Lot 3**
 8. [ ] La somme des deux bourses suit exactement l'or du solo à gestes égaux. — *Test.*

@@ -300,8 +300,11 @@ export class Interface {
 
   /** Écran des cartes : difficulté, puis une carte par case, avec ses étoiles ou son cadenas. */
   /** `mode` : 'campagne', 'aleatoire', 'infini' ou 'bossrush' ; `alea` : réglages et vignette de la carte aléatoire. */
-  listeCartes(cartes, vignette, prog, mode = 'campagne', alea = null, laby = null, mutateurs = [], defi = null) {
+  listeCartes(cartes, vignette, prog, mode = 'campagne', alea = null, laby = null, mutateurs = [], defi = null, deux = null) {
     this.listeMutateurs(mode, mutateurs);
+    if (deux !== null) $('bloc-mutateurs').hidden = true;   // à deux : mutateurs au lot 5
+    $('bandeau-deux').hidden = deux === null;
+    $('bandeau-deux').textContent = deux === null ? '' : `À deux avec « ${deux} » : choisissez la carte.`;
     const diff = prog.difficulte;
     $('case-enfant').checked = !!prog.enfant;
     const infini = mode === 'infini', rush = mode === 'bossrush';
@@ -309,7 +312,7 @@ export class Interface {
     const offerts = [['campagne', 'Campagne', 'cartes à gagner'],
       ...(aleatoireOuvert(prog) ? [['aleatoire', 'Carte aléatoire', 'un chemin neuf'], ['defi', 'Défi de la semaine', 'le même pour tous']] : []),
       ...(prog.infiniOuvert ? [['infini', 'Mode infini', 'vagues sans fin'], ['bossrush', 'Boss rush', `${BOSS_RUSH.manches} manches d’Ogres`]] : []),
-      ['labyrinthe', 'Labyrinthe', 'votre parcours']];
+      ['labyrinthe', 'Labyrinthe', 'votre parcours']].filter(([m]) => deux === null || m === 'campagne' || m === 'aleatoire');
     modes.hidden = offerts.length < 2;
     modes.innerHTML = offerts.map(([m, nom, sous]) =>
       `<button data-mode="${m}" class="${m === mode ? 'actif' : ''}" aria-pressed="${m === mode}">${nom}<small>${sous}</small></button>`).join('');
@@ -497,7 +500,7 @@ export class Interface {
     et.hidden = s.fin !== 'victoire' || !!s.labyrinthe || !!s.defi || s.bossRush;
     et.innerHTML = [1, 2, 3].map((i) => (i <= (bilan.etoiles || 0) ? '★' : '<span class="eteinte">★</span>')).join('');
     const msg = [...(bilan.nouvelles || []).map((n) => `Nouvelle carte : ${n} !`), ...(bilan.infini ? ['Mode infini débloqué !'] : []),
-      ...(bilan.record ? ['Nouveau record !'] : [])];
+      ...(bilan.record ? ['Nouveau record !'] : []), ...(bilan.note ? [bilan.note] : [])];
     $('fin-nouveau').hidden = !msg.length;
     $('fin-nouveau').textContent = msg.join(' ');
     const lignes = [
@@ -516,6 +519,7 @@ export class Interface {
     const podium = s.tours.length ? classement(s).slice(0, 3) : [];
     $('fin-podium').hidden = !podium.length;
     $('fin-podium').innerHTML = podium.length ? '<h3>Les meilleures tours</h3><ol>' + podium.map((x) => `<li><b>${x.rang}</b><img alt="" src="${spriteTour(x.sorte, x.niveau).toDataURL()}"><span class="nom">${x.nom}</span><span class="deg">${nb(x.degats)}</span><span class="cour">${x.couronnes ? '♛ ' + x.couronnes : ''}</span></li>`).join('') + '</ol>' : '';
+    $('fin-hall').hidden = $('fin-course').hidden = true;   // rouverts par le hall et la course s'il y a lieu
     $('fin').hidden = false;
   }
 
@@ -545,7 +549,7 @@ export class Interface {
       this.majChamp('pop', `${pop} / ${s.labyrinthe.popMax}`);
       cp.classList.toggle('plein', pop >= s.labyrinthe.popMax);
     }
-    this.majChamp('b-vitesse', '×' + opts.vitesse);
+    if (!opts.deux) this.majChamp('b-vitesse', '×' + opts.vitesse);
     this.majChamp('b-pause', opts.pause ? 'Reprendre' : 'Pause');
     this.majChamp('b-son', opts.son ? 'Son' : 'Muet');
     this.majChamp('b-muet', opts.son ? 'Tout couper' : 'Remettre le son');
@@ -554,6 +558,12 @@ export class Interface {
     $('b-classement').classList.toggle('actif', !!ui.classement);
     this.majClassement(s, ui);
     $('pause').hidden = !opts.pause;
+    const deux = opts.deux;
+    this.majChamp('pause', deux?.pause || 'Pause');
+    if (deux) this.majChamp('b-vitesse', deux.vitesse);
+    $('b-vitesse').classList.toggle('actif', !!deux && deux.vitesse.endsWith('?'));
+    $('avis-deux').hidden = !deux?.avis || !!opts.pause;
+    this.majChamp('avis-deux', deux?.avis || '');
 
     const appel = $('appel');
     let texte, attente = false;
@@ -563,6 +573,7 @@ export class Interface {
     else if (s.vague >= s.nbVagues) texte = 'Dernière vague !';
     else if (s.compte === null) texte = `Vague ${s.vague} terminée`;
     else texte = `Vague ${s.vague + 1} dans ${Math.ceil(s.compte)} s · appeler ${s.budgetFixe ? 'maintenant' : `+${bonusAppel(s)} or`}`;
+    if (deux?.appel) texte = deux.appel;   // à deux : « Prêt »
     if (s.bossRush) texte = texte.replace('la vague', 'la manche').replace('Vague', 'Manche').replace('Dernière vague', 'Dernière manche');
     this.majChamp('appel', texte);
     this.majChamp('titre-vague', s.bossRush ? 'Manche' : 'Vague');

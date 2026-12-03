@@ -59,6 +59,14 @@ button.actif { background: var(--or); color: var(--nuit); }
 #pause { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(26,20,32,.55);
   font-size: 48px; font-weight: 700; color: var(--or); pointer-events: none; }
 #pause[hidden] { display: none; }
+body.adeux #pause { font-size: clamp(20px, 4vw, 40px); text-align: center; padding: 0 12px; }
+/* Jouer à deux (spec 027) : demande de vitesse de l'autre, et commandes qui n'ont pas cours à deux. */
+#avis-deux { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 16px); padding: 4px 12px; pointer-events: none;
+  font: 15px var(--texte-police); text-align: center; color: #fdf6e3; background: rgba(26,20,32,.85); border: 2px solid var(--or); border-radius: 6px; }
+#avis-deux[hidden] { display: none; }
+#b-vitesse.actif { background: var(--or); color: var(--nuit); }
+body.adeux .case-enfant, body.adeux #b-creer-carte, body.adeux #b-hall-cartes, body.adeux #b-course, body.adeux #b-transfert, body.adeux #b-effacer { display: none; }
+body.invite #b-rejouer, body.invite #b-recommencer { display: none; }
 #fantome { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); padding: 3px 10px; pointer-events: none;
   font: 15px var(--texte-police); color: #dff3ff; background: rgba(20, 30, 50, .78); border: 2px dashed #8fe0ff; border-radius: 6px; }
 #fantome[hidden] { display: none; }
