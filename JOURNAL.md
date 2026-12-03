@@ -68,3 +68,10 @@ Fait : défi tiré de la semaine ISO, tours limitées, écran, record local, cla
 Fichiers : src/{data/defis,sim/defi,sim/partie,sim/hall,sim/progression,ui/interface,ui/hall,main}.js, style.css, tools/hall/, tests/defi.test.js.
 Piège : borne du score 2040 (pas 2030) ; hall à mettre à jour avant le jeu (`tools/deploiement/mettre-a-jour.sh <dossier du site>`).
 Prochaine étape : essayer au navigateur (lots 3b, 4, 5, 9, 6), PR des lots 9 puis 6, puis lot 7 ou 8.
+
+## 2026-12-03 — thnas — spec 026 : essais au navigateur des lots 3b-6 et 9, corrections
+Fait : essais Chromium ; corrigé l'écran figé à l'ouverture d'une tour de niveau 3 (lot 4, présent dans main, pas en ligne), boutique à 10 tours, fiche, téléphone.
+État : fini ; npm test 27/27 (structuredClone ajouté), 46 tests du hall ; rien de poussé.
+Fichiers : src/ui/interface.js, style.css, docs/specs/026-modes-tours-ennemis.md.
+Piège : ne pas mettre main en ligne avant la fusion de ce correctif ; navigateur disponible dans ~/outils-captures.
+Prochaine étape : PR du lot 9 puis du lot 6 (porte le correctif), critère 34 sur un second appareil, puis lot 7.

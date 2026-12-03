@@ -33,7 +33,7 @@ function fichePouvoirTour(t, ui) {
   const vise = ui.viseTour === t.id;
   const texte = attente ? `${p.nom} · ${Math.ceil(t.pouvoirT)} s` : vise ? 'Cliquez sur la carte…' : `${p.nom} · prêt`;
   return `<div class="encadre"><div class="etiquette">Pouvoir actif · touche A</div><p>${p.description} Recharge ${p.recharge} s.</p></div>
-    <button class="action pouvoir${vise ? ' actif' : ''}" data-act="pouvoir" ${attente ? 'disabled' : ''}>${texte}</button>`;
+    <button class="action pouvoir-tour${vise ? ' actif' : ''}" data-act="pouvoir" ${attente ? 'disabled' : ''}>${texte}</button>`;
 }
 
 /** Talents d'une tour : trois choix, deux au plus, un point à 20 puis 60 d'expérience. */
@@ -569,7 +569,7 @@ export class Interface {
       if (s.mutateurs.length) $('apercu').insertAdjacentHTML('beforeend', `<span class="puce" title="${s.mutateurs.map((m) => MUTATEURS[m].effet).join(' ')}">Mutateurs : ${s.mutateurs.map((m) => MUTATEURS[m].nom).join(', ')}</span>`);
     }
 
-    for (const b of document.querySelectorAll('.pouvoir')) {
+    for (const b of document.querySelectorAll('#pouvoirs .pouvoir')) {
       const n = b.dataset.pouvoir, reste = s.pouvoirs ? s.pouvoirs[n] : 0;
       const texte = reste > 0 ? Math.ceil(reste) + ' s' : ui.pouvoir === n ? 'Visez…' : 'Prêt';
       const etat = b.querySelector('.etat');

@@ -266,7 +266,7 @@ Chacun se vérifie par un test automatique (`npm test`) ou une manipulation pré
 11. [x] Un spectre invisible à portée d'un Phare est visé par des Archers ; hors de sa portée, non. — *Test.*
 12. [x] Une Garnison garde des soldats sur le chemin ; détruits, ils reviennent 12 s plus tard ; le boss les écrase. — *Test.*
 13. [x] Une Tour d'or de niveau 1 verse 20 or au bilan de chaque vague, rien en Budget fixe. — *Test.*
-14. [~] Les touches 7, 8, 9, 0 choisissent les quatre nouvelles tours ; M et R les pouvoirs ; B le mur du labyrinthe.
+14. [x] Les touches 7, 8, 9, 0 choisissent les quatre nouvelles tours ; M et R les pouvoirs ; B le mur du labyrinthe.
     — *Manipulation au clavier AZERTY.*
 15. [x] Le serveur du hall accepte un envoi « tour » avec la Garnison ; le test des listes communes jeu / serveur passe.
     — *`python3 -m unittest discover -s tools/hall` et `npm test`.*
@@ -276,10 +276,10 @@ Chacun se vérifie par un test automatique (`npm test`) ou une manipulation pré
 **Lot 4**
 18. [x] Après 3 couronnes, une tour a une étoile et fait 5 % de dégâts en plus ; jamais plus de 5 étoiles. — *Test.*
 19. [x] `activer` refuse une tour de niveau 1 ou 2, et une tour en recharge ; la Rafale triple la cadence pendant 4 s. — *Test.*
-20. [~] Chaque pouvoir de tour se lance depuis la fiche, montre sa recharge et produit un effet visible. — *Manipulation.*
+20. [x] Chaque pouvoir de tour se lance depuis la fiche, montre sa recharge et produit un effet visible. — *Manipulation.*
 20a. [x] Une tour gagne un point de talent à 20 d'expérience et un second à 60 ; `choisirTalent` refuse sans point libre et
     un talent déjà pris ; des Archers avec « Portée + 10 % » visent un ennemi à 1,08 × leur portée d'origine. — *Test.*
-20b. [~] Le badge « Talent ! » apparaît quand un point attend ; le choix dans la fiche l'enlève ; la vente perd les talents.
+20b. [x] Le badge « Talent ! » apparaît quand un point attend ; le choix dans la fiche l'enlève ; la vente perd les talents.
     — *Manipulation.*
 
 **Lot 5**
@@ -293,10 +293,10 @@ Chacun se vérifie par un test automatique (`npm test`) ou une manipulation pré
 **Lot 6**
 25. [x] `defiDeLaSemaine('2026-S49')` donne toujours le même défi ; deux semaines voisines donnent des défis différents.
     — *Test.*
-26. [~] Dans un défi, une tour non permise est absente de la boutique et `poser` la refuse. — *Test + manipulation.*
+26. [x] Dans un défi, une tour non permise est absente de la boutique et `poser` la refuse. — *Test + manipulation.*
 27. [x] Le serveur accepte un score de défi de la semaine en cours, refuse celui d'il y a 3 semaines et une valeur au-dessus
     de la borne ; les semaines de plus de 8 semaines sont effacées. — *Tests du serveur.*
-28. [~] L'onglet « Défi » du hall montre la semaine en cours, enfants à part. — *Manipulation sur `tools/serveur.py` + hall local.*
+28. [x] L'onglet « Défi » du hall montre la semaine en cours, enfants à part. — *Manipulation sur `tools/serveur.py` + hall local.*
 
 **Lot 7**
 29. [ ] Le code de course d'une partie se relit en la même carte, difficulté, mutateurs et fil ; un code abîmé est refusé
@@ -500,3 +500,14 @@ Puis spec 027 : multijoueur en ligne (coop, duel), code de salon.
   possibles acceptés, message quand la date de l'appareil est fausse). Les copies `.avant-vidage-*` du hall gardent les pseudos sans
   limite de durée (existait avant ce lot).
 - **Serveur à mettre à jour avant le jeu** : `tools/deploiement/mettre-a-jour.sh <dossier du site>`.
+
+### Essais au navigateur des lots 3b, 4, 5, 9 et 6 (2026-12-03)
+Chromium sans écran (Playwright de `~/outils-captures`), 1280 × 900 et tailles de téléphone, hall local sur le port 8039.
+- **Bug bloquant corrigé (lot 4)** : le bouton de pouvoir d'une tour portait la classe `pouvoir` des pouvoirs du joueur ; ouvrir
+  la fiche d'une tour de niveau 3 faisait planter la boucle d'affichage (écran figé). Classe `pouvoir-tour`.
+- **Corrigé** : boutique à dix tours (nom coupé et rangées en trop à 1280 px : image au-dessus du nom sous 1800 px) ; fiche
+  (lignes « Vétérance » et « Expérience » superposées, noms de ciblage coupés) ; téléphone en paysage (pouvoirs et bouton de vague
+  hors de l'écran : la boutique défile seule) ; téléphone en portrait (moitié de la boutique cachée : cinq colonnes).
+- **Vérifié** : critères 14 (codes de touche 7 à 0, M, R, B), 20, 20b, 26, 28 ; mutateurs ; déplacement des soldats ; éditeur
+  (tracé à la souris, code relu dans le même navigateur).
+- **Reste à la main** : critère 34 sur un second appareil et au doigt ; aspect des effets en mouvement ; vrai clavier AZERTY.
