@@ -1,0 +1,40 @@
+# Salons de la coopération à deux (spec 027) : /etc/systemd/system/tower-salon.service (posé par installer.sh)
+[Unit]
+Description=Salons à deux des Tours du Royaume
+After=network.target
+
+[Service]
+# Compte jetable, créé à chaque démarrage : il ne possède rien.
+DynamicUser=yes
+Environment=SALON_PORT=8030
+Environment=SALON_ORIGINES=https://tower.izicraft.fr
+ExecStart=/usr/bin/python3 -I -B /var/lib/tower/source/tools/salon/salon.py serveur
+Restart=on-failure
+RestartSec=3
+
+# Verrouillage : le service n'écrit nulle part, ne voit pas la base du hall et ne parle qu'à 127.0.0.1.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+InaccessiblePaths=-/var/lib/tower/hall
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+CapabilityBoundingSet=
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=128M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

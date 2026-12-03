@@ -1,5 +1,5 @@
 // Hall of fame (spec 018) : écran des classements et envoi d'un résultat depuis l'écran de fin.
-// C'est le SEUL fichier du jeu qui fait des appels réseau (`fetch('/api/hall')`). Tout ce qui vient du serveur
+// C'est le SEUL fichier du jeu qui parle au hall (`fetch('/api/hall')` ; les salons à deux sont dans salon.js). Tout ce qui vient du serveur
 // (pseudos, valeurs) est mis dans la page avec textContent, jamais en HTML.
 import { scoreHall, pseudoEnfant, pseudoEnfantEnvoyable, pseudoValide } from '../sim/hall.js';
 import { semaineISO } from '../sim/defi.js';

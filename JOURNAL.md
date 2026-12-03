@@ -111,3 +111,17 @@ Fait : la ligne « En ligne : version … » affiche la date et l'heure de la ve
 Fichiers : tools/deploiement/mettre-a-jour.sh, JOURNAL.md.
 Piège : le script se met à jour en cours de route : le nouveau format n'apparaît qu'au deuxième lancement après fusion.
 Prochaine étape : fusionner #67, critère 34 sur un second appareil, puis spec 027 (multijoueur) à concevoir.
+
+## 2026-12-03 — thnas — spec 027 : coopération à deux, rédigée
+Fait : 13 questions tranchées une par une avec Thibault ; spec docs/specs/027-cooperation-en-ligne.md écrite (6 lots), rien de codé.
+État : partiel, statut « à valider » (tous les choix tranchés, dont « Donner 50 » ; reste la validation du texte) ; branche spec-027-cooperation, non poussée.
+Fichiers : docs/specs/027-cooperation-en-ligne.md, JOURNAL.md.
+Piège : nouveau service exposé (tower-salon, 8030) : relecture gardien-enfants aux lots 1 et 6, installation sudo une fois.
+Prochaine étape : validation de la spec par Thibault, PR, puis lot 1 ; critère 34 de la spec 026 sur un second appareil.
+
+## 2026-12-03 — thnas — spec 027 lot 1 : salons à deux
+Fait : spec validée (PR #68) ; lot 1 codé (tools/salon/, src/ui/salon.js) ; relecture gardien-enfants, corrections, 3 choix de Thibault notés dans la spec.
+État : partiel (lot 1 prêt à fusionner ; critère 1 à essayer sur deux appareils) ; salons 32, hall 46, npm test 29/29, deux navigateurs.
+Fichiers : tools/salon/, src/ui/salon.js, index.html, tools/hall/hall.py (clé IPv6 /64), tools/serveur.py, mettre-a-jour.sh, spec 027.
+Piège : npm test sous Node 16 demande le contournement structuredClone ; 8030 sera le VRAI service (essais : SALON_PORT=8040).
+Prochaine étape : fusion, mise en ligne, `sudo bash /var/lib/tower/source/tools/salon/installer.sh`, essai à deux, puis lot 2.
