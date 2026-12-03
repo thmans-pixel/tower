@@ -140,6 +140,9 @@ effets et animations : `docs/specs/012-effets-et-animations.md` (lots A, B et C 
 - Spec 026 lot 5 : mutateurs (`src/data/mutateurs.js`, `nouvellePartie(..., { mutateurs })`, campagne et cartes aléatoires) ; Budget fixe
   = or de départ × 20, `orCompense` rend 0 (joueur « posé » : Prairie Normal gagnée avec 5 vies) ; `scoreMutateurs`,
   `progression.mutateurs` (local, hors code de transfert) ; rien au hall.
+- Spec 026 lot 7 : course en différé (`src/sim/course.js`, codes `TDC1-`, sans pseudo) sur carte aléatoire, défi ou course de
+  labyrinthe (`options.course` → `s.courseLaby`, `LABYRINTHE.vaguesCourse`, jamais classée) ; `s.fil` note chaque lancement de
+  vague ; `s.fantome` ; écran `src/ui/course.js`. Outils des codes dans `src/sim/code.js`.
 - Spec 026 lot 9 : éditeur de cartes, règles dans `src/sim/editeur.js` (dessin = cases `chemin` / `branche`, `carteDessinee`, code
   `TDM1-…` en base64url), écran `src/ui/editeur.js` ; `def.dessinee` (jamais classée ni comptée), `progression.cartesCreees`.
 - Réglages (spec 025) : difficulté dans `difficultes.js` (`reglagesModifies`), nombres des tours dans `src/data/reglages-tours.js` (table plate `'archers.niveaux.0.degats'` → nombre ; `appliquerReglagesTours`, `differencesTours`, `reglagesToursModifies`). `admin.html` (non déployé) règle les deux et vide le hall (`POST /api/admin/vider`, jeton `admin.jeton`, nginx 404 en public ; toute modification de chiffres de `TOURS` doit rester des nombres : un nouveau nombre est réglable sans autre code). **Essais du hall en local : `HALL_PORT=8039 HALL_DB=/tmp/h.db` pour `hall.py serveur` et `tools/serveur.py`** (8029 = vrai hall sur thnas).

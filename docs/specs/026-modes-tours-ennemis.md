@@ -299,11 +299,11 @@ Chacun se vérifie par un test automatique (`npm test`) ou une manipulation pré
 28. [x] L'onglet « Défi » du hall montre la semaine en cours, enfants à part. — *Manipulation sur `tools/serveur.py` + hall local.*
 
 **Lot 7**
-29. [ ] Le code de course d'une partie se relit en la même carte, difficulté, mutateurs et fil ; un code abîmé est refusé
+29. [x] Le code de course d'une partie se relit en la même carte, difficulté, mutateurs et fil ; un code abîmé est refusé
     avec un message. — *Test.*
-30. [ ] Le bandeau du fantôme affiche la vague et les vies du fil au même temps de jeu, aussi en vitesse × 2. — *Test sur la
+30. [x] Le bandeau du fantôme affiche la vague et les vies du fil au même temps de jeu, aussi en vitesse × 2. — *Test sur la
     fonction qui lit le fil + manipulation.*
-31. [ ] En labyrinthe en différé, la partie s'arrête après la vague 15 et désigne celui qui a mis à terre le plus de monstres.
+31. [x] En labyrinthe en différé, la partie s'arrête après la vague 15 et désigne celui qui a mis à terre le plus de monstres.
     — *Test.*
 
 **Lot 8**
@@ -511,3 +511,17 @@ Chromium sans écran (Playwright de `~/outils-captures`), 1280 × 900 et tailles
 - **Vérifié** : critères 14 (codes de touche 7 à 0, M, R, B), 20, 20b, 26, 28 ; mutateurs ; déplacement des soldats ; éditeur
   (tracé à la souris, code relu dans le même navigateur).
 - **Reste à la main** : critère 34 sur un second appareil et au doigt ; aspect des effets en mouvement ; vrai clavier AZERTY.
+
+### Lot 7 — Course en différé (2026-12-03)
+- **Décision de Thibault** : en labyrinthe, la course est un mode à part (bouton « Course de 15 vagues sur ce terrain ») : les 100
+  vies ne la terminent pas, les deux joueurs jouent les mêmes règles ; une partie normale de labyrinthe ne donne pas de code.
+- **Fait** : fil de la partie `s.fil` ; `src/sim/course.js` (`courseDe`, `codeCourse`, `lireCourse`, `nouvellePartieCourse`,
+  `fantomeA`, `comparer`, `verdict`) ; `src/sim/code.js` (base64url et somme, partagés avec l'éditeur) ; `options.course` ;
+  écran `src/ui/course.js` (« Course : lire un code », bandeau du fantôme, verdict et « Défier un ami » à la fin).
+  Tests : `tests/course.test.js` (critères 29 à 31).
+- **Précisions** : le code d'un défi ne porte que la semaine (mutateurs et tours s'en déduisent) ; à égalité de mises à terre en
+  labyrinthe, on départage comme ailleurs. La course de labyrinthe n'a ni record ni classement ; contre un fantôme, une carte
+  aléatoire gagnée ne compte que si sa difficulté est déjà ouverte ; le défi d'une semaine passée n'est pas proposé au hall.
+- **Vérifié au navigateur** (1280 × 900 et téléphone en paysage) : course, code, lecture, bandeau en × 2, verdict.
+- **Pas vérifié** : un code passé entre deux appareils différents ; l'équilibre de la course de labyrinthe (15 vagues).
+

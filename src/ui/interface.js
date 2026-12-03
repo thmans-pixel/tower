@@ -288,6 +288,7 @@ export class Interface {
     $('ecran-titre').hidden = nom !== 'titre';
     $('ecran-cartes').hidden = nom !== 'cartes';
     $('editeur').hidden = true;
+    $('course').hidden = true;
     $('fin').hidden = true; $('question').hidden = true;   // aussi en entrant en jeu : « Rejouer » ne doit pas laisser le voile de fin
   }
 
@@ -423,11 +424,14 @@ export class Interface {
         </ul>
         <button id="b-jouer-laby" class="grand">Jouer ce terrain</button>
         <button id="b-autre-laby" class="petit">Un autre terrain</button>
+        <button id="b-course-laby" class="petit">Course de ${LABYRINTHE.vaguesCourse} vagues sur ce terrain</button>
+        <p class="alea-note">La course sert à défier un ami : les ${LABYRINTHE.objectif} vies ne la terminent pas, on compte les mises à terre.</p>
         <p class="alea-note">Le terrain est tiré au sort à chaque partie.<br>Record en ${DIFFICULTES[prog.difficulte].nom} : <b>${(prog.labyrinthe || {})[prog.difficulte] ? `gagné en ${prog.labyrinthe[prog.difficulte]} vague${prog.labyrinthe[prog.difficulte] > 1 ? 's' : ''}` : 'aucun'}</b></p>
       </div></div>`;
     if (laby.vignette) zone.querySelector('.alea-apercu').appendChild(laby.vignette);
     $('b-jouer-laby').onclick = () => this.a.jouerLabyrinthe();
     $('b-autre-laby').onclick = () => this.a.autreLabyrinthe();
+    $('b-course-laby').onclick = () => this.a.courseLabyrinthe();
   }
 
   /** Fenêtre « Transférer ma progression » (spec 010). `actions.progression()` lit, `actions.reunir(q)` fusionne. */
@@ -482,7 +486,7 @@ export class Interface {
 
   /** `bilan` : { etoiles, nouvelles: [noms de cartes], infini } — ce que la partie a débloqué. */
   fin(s, bilan = {}) {
-    $('fin-titre').textContent = s.fin === 'victoire' ? 'Victoire !' : s.labyrinthe ? 'Plus de vies…' : s.infini ? 'Fin de la partie sans fin' : 'Le château est tombé';
+    $('fin-titre').textContent = s.fin === 'victoire' ? (s.courseLaby ? 'Course terminée !' : 'Victoire !') : s.labyrinthe ? 'Plus de vies…' : s.infini ? 'Fin de la partie sans fin' : 'Le château est tombé';
     const et = $('fin-etoiles');
     et.hidden = s.fin !== 'victoire' || !!s.labyrinthe || !!s.defi;
     et.innerHTML = [1, 2, 3].map((i) => (i <= (bilan.etoiles || 0) ? '★' : '<span class="eteinte">★</span>')).join('');
@@ -494,8 +498,8 @@ export class Interface {
       ['Difficulté', DIFFICULTES[s.difficulte]?.nom || ''],
       ...(s.defi ? [['Défi', `semaine ${Number(s.defi.slice(6))}`], ['Score', nb(scoreDefi(s))]] : s.carte.def.aleatoire ? [['Carte', `n° ${s.carte.def.aleatoire.graine}`]] : []),
       ...(s.carte.def.dessinee ? [['Carte', 'créée à la main']] : []),
-      s.labyrinthe ? ['Vagues jouées', String(s.vague)] : s.infini ? ['Vagues repoussées', String(scoreInfini(s))] : ['Vague atteinte', `${s.vague} / ${s.nbVagues}`],
-      s.labyrinthe ? ['Vies', `${s.vies} / ${s.labyrinthe.objectif}`] : ['Vies restantes', `${s.vies} / ${s.viesDepart}`],
+      s.labyrinthe ? ['Vagues jouées', s.courseLaby ? `${s.vague} / ${s.nbVagues}` : String(s.vague)] : s.infini ? ['Vagues repoussées', String(scoreInfini(s))] : ['Vague atteinte', `${s.vague} / ${s.nbVagues}`],
+      s.labyrinthe ? ['Vies', s.courseLaby ? String(s.vies) : `${s.vies} / ${s.labyrinthe.objectif}`] : ['Vies restantes', `${s.vies} / ${s.viesDepart}`],
       [s.labyrinthe ? 'Mises à terre' : 'Ennemis abattus', nb(s.abattus)],
       ['Or gagné', nb(s.orGagne)],
       ...(s.mutateurs.length ? [['Mutateurs', s.mutateurs.map((m) => MUTATEURS[m].nom).join(', ')]] : []),
@@ -519,7 +523,7 @@ export class Interface {
   maj(s, ui, opts) {
     if (!s) return;
     const maze = !!s.labyrinthe;
-    this.majChamp('vies', maze ? `${s.vies} / ${s.labyrinthe.objectif}` : String(s.vies));
+    this.majChamp('vies', maze && !s.courseLaby ? `${s.vies} / ${s.labyrinthe.objectif}` : String(s.vies));
     if (this.cache.maze !== maze) { this.cache.maze = maze; document.body.classList.toggle('labyrinthe', maze); }
     // L'or défile jusqu'à sa nouvelle valeur au lieu de sauter (spec 012, lot C).
     if (this.orAffiche === undefined || Math.abs(s.or - this.orAffiche) > 5000 || opts.nouvelle) this.orAffiche = s.or;
@@ -527,7 +531,7 @@ export class Interface {
     if (ecart) this.orAffiche += Math.sign(ecart) * Math.max(1, Math.ceil(Math.abs(ecart) * 0.18));
     if (Math.sign(s.or - this.orAffiche) !== Math.sign(ecart)) this.orAffiche = s.or;
     this.majChamp('or', nb(this.orAffiche));
-    this.majChamp('vague', maze ? String(s.vague) : s.infini ? `${s.vague} · sans fin` : `${s.vague}/${s.nbVagues}`);
+    this.majChamp('vague', maze && !s.courseLaby ? String(s.vague) : s.infini ? `${s.vague} · sans fin` : `${s.vague}/${s.nbVagues}`);
     const cp = $('compteur-pop');
     cp.hidden = !maze;
     if (maze) {

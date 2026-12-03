@@ -16,6 +16,8 @@ import { filtrerMutateurs } from './data/mutateurs.js';
 import { scoreInfini } from './sim/partie.js';
 import { HallUi } from './ui/hall.js';
 import { EditeurUi } from './ui/editeur.js';
+import { CourseUi } from './ui/course.js';
+import { nouvellePartieCourse } from './sim/course.js';
 import { charger, enregistrer, effacer, chargerReglages, chargerReglagesTours } from './ui/sauvegarde.js';
 import { appliquerReglages, reglagesModifies as difficulteModifiee } from './data/difficultes.js';
 import { appliquerReglagesTours, reglagesToursModifies } from './data/reglages-tours.js';
@@ -61,6 +63,7 @@ const decors = {};
 let partie = null;          // partie en cours
 let apercu = null;          // carte affichée derrière les écrans de menu
 let idCarte = 'prairie';
+let courseActuelle = {};       // course en différé de la partie en cours : { labyrinthe: true } ou { fantome } (spec 026, lot 7)
 let mode = 'campagne';         // choix de l'écran des cartes : campagne, carte aléatoire, défi, mode infini ou labyrinthe
 let mutateurs = [];            // cases cochées sur l'écran des cartes (spec 026), gardées jusqu'au rechargement de la page
 const alea = { theme: 'prairie', longueur: 25, graine: numeroAuHasard(), vignette: null };
@@ -95,9 +98,9 @@ const interfaceJeu = new Interface({
   volume: (voie, v) => { if (voie === 'musique') son.volMusique = progression.volMusique = v; else son.volEffets = progression.volEffets = v; son.appliquer(); enregistrer(progression); },
   essaiSon: () => son.jouer('piece'),
   vivaldi: () => { progression.vivaldi = !progression.vivaldi; musique.regler(progression.vivaldi); enregistrer(progression); afficherCartes(); son.jouer('clic'); },
-  recommencer: () => partie && interfaceJeu.question('Recommencer la partie depuis la vague 1 ?', () => commencer(idCarte, true)),
+  recommencer: () => partie && interfaceJeu.question('Recommencer la partie depuis la vague 1 ?', () => commencer(idCarte, true, courseActuelle)),
   menu: () => (partie && !partie.fin ? interfaceJeu.question('Quitter la partie et revenir aux cartes ?', () => montrer('cartes')) : montrer('cartes')),
-  ecran: montrer, carte: (id) => commencer(id), rejouer: () => commencer(idCarte),
+  ecran: montrer, carte: (id) => commencer(id), rejouer: () => commencer(idCarte, !!courseActuelle.fantome, courseActuelle),
   enfant: (v) => { progression.enfant = v; progression.ageRepondu = true; enregistrer(progression); son.jouer('clic'); },
   difficulte: (d) => { if (!difficulteOuverte(progression, d)) return; progression.difficulte = d; enregistrer(progression); afficherCartes(); son.jouer('clic'); },
   mode: (m) => { mode = m; afficherCartes(); son.jouer('clic'); },
@@ -112,6 +115,7 @@ const interfaceJeu = new Interface({
   jouerAleatoire: () => commencer(genererCarte(alea.graine, alea.theme, alea.longueur)),
   creerCarte: () => { son.jouer('clic'); editeurUi.ouvrir(); },
   jouerLabyrinthe: () => commencer('labyrinthe', true),
+  courseLabyrinthe: () => commencer('labyrinthe', true, { labyrinthe: true }),
   jouerDefi: () => commencer(defiDuJour().regles.carte),
   autreLabyrinthe: () => { laby.vignette = null; afficherCartes(); son.jouer('clic'); },
   progression: () => progression,
@@ -145,6 +149,12 @@ const editeurUi = new EditeurUi({
   progression: () => progression,
   retenir: (q) => { progression = q; enregistrer(progression); },
   jouer: (carte) => commencer(carte),
+  son: (nom) => son.jouer(nom),
+});
+
+// Course en différé (spec 026, lot 7) : code d'un ami, bandeau du fantôme, verdict et code de fin.
+const courseUi = new CourseUi({
+  jouer: (course) => commencer(course.type === 'labyrinthe' ? 'labyrinthe' : null, true, { fantome: course }),
   son: (nom) => son.jouer(nom),
 });
 
@@ -227,15 +237,20 @@ async function vignetteLabyrinthe() {
 /**
  * `id` : nom d'une carte de la campagne, description d'une carte aléatoire (genererCarte), ou 'labyrinthe'.
  * `memeTerrain` (labyrinthe) : rejoue le terrain en cours au lieu d'en tirer un nouveau.
+ * `course` : { labyrinthe: true } = course de labyrinthe ; { fantome } = contre le code d'un ami, qui impose tout.
  */
-async function commencer(id, memeTerrain = false) {
+async function commencer(id, memeTerrain = false, course = {}) {
+  courseActuelle = course;
+  const fantome = course.fantome ? nouvellePartieCourse(course.fantome) : null;
+  if (fantome) id = fantome.labyrinthe ? 'labyrinthe' : fantome.carte.def;
   idCarte = id;
   const maze = id === 'labyrinthe';
   if (maze && !memeTerrain) laby.graine = numeroAuHasard();
+  if (fantome && maze) laby.graine = fantome.carte.def.graine;
   if (maze) { laby.vignette = null; mode = 'labyrinthe'; }
   const d = await decorsDe(maze ? 'prairie' : typeof id === 'object' ? id.id : id);
-  partie = id.defi ? nouvellePartieDefi(id.defi)   // le défi impose sa difficulté, ses tours et ses mutateurs
-    : nouvellePartie(id, progression.difficulte, { infini: !maze && typeof id !== 'object' && mode === 'infini' && progression.infiniOuvert, graine: laby.graine, mutateurs });
+  partie = fantome || (id.defi ? nouvellePartieDefi(id.defi)   // le défi impose sa difficulté, ses tours et ses mutateurs
+    : nouvellePartie(id, progression.difficulte, { infini: !maze && typeof id !== 'object' && mode === 'infini' && progression.infiniOuvert, graine: laby.graine, mutateurs, course: course.labyrinthe }));
   vue.preparer(partie.carte, d);
   Object.assign(ui, { construction: null, fantome: null, selection: null, pouvoir: null, visee: null, verrou: null, aide: null });
   vitesse = 1; enPause = false; reste = 0; finMontree = false;
@@ -290,6 +305,7 @@ function basculerSon() {
 function bilanPartie(s) {
   const bilan = { etoiles: s.labyrinthe ? 0 : etoilesPartie(s), nouvelles: [], infini: false, record: false };
   if (reglagesModifies()) return bilan;   // spec 025 : chiffres d'essai, rien n'est enregistré
+  if (s.courseLaby) { bilan.etoiles = 0; return bilan; }   // course de labyrinthe : aucun record
   if (s.defi) {   // spec 026, lot 6 : ni étoiles ni autres records, seulement le meilleur score de la semaine
     const r = enregistrerDefi(progression, s.defi, scoreDefi(s));
     progression = r.progression;
@@ -309,7 +325,8 @@ function bilanPartie(s) {
     // Carte créée : ni étoiles, ni compteur, ni classement ; seul le record avec mutateurs (plus bas).
     bilan.etoiles = etoilesPartie(s);
   } else if (s.carte.def.aleatoire) {
-    if (s.fin === 'victoire') { progression = enregistrerAleatoire(progression, s.difficulte); enregistrer(progression); }
+    // Contre un fantôme, la difficulté vient du code : elle ne compte que si elle est déjà ouverte ici.
+    if (s.fin === 'victoire' && difficulteOuverte(progression, s.difficulte)) { progression = enregistrerAleatoire(progression, s.difficulte); enregistrer(progression); }
   } else if (s.infini) {
     const r = enregistrerInfini(progression, idCarte, scoreInfini(s));
     progression = r.progression;
@@ -606,12 +623,19 @@ function boucle(maintenant) {
       finMontree = true;
       ui.construction = null; ui.pouvoir = null;
       const bilan = bilanPartie(partie);
-      setTimeout(() => { if (partie && partie.fin) { interfaceJeu.fin(partie, bilan); if (!reglagesModifies()) hallUi.proposer(partie, idCarte); } }, 1200);
+      setTimeout(() => {
+        if (!partie || !partie.fin) return;
+        interfaceJeu.fin(partie, bilan);
+        courseUi.fin(partie, !reglagesModifies());
+        // Un fantôme peut ramener le défi d'une semaine passée : celui-là ne se propose pas au hall.
+        if (!reglagesModifies() && !(partie.fantome && partie.defi && partie.defi !== defiDuJour().regles.semaine)) hallUi.proposer(partie, idCarte);
+      }, 1200);
     }
   }
   const dtEffets = enPause ? 0 : partie && !partie.fin ? dtJeu : dtReel;
   vue.dessiner(partie || apercu, partie ? ui : { construction: null, selection: null }, dtEffets);
   interfaceJeu.maj(partie || apercu, ui, { vitesse, pause: enPause, son: son.actif, reduits: vue.reduits, barres: vue.barres });
+  courseUi.maj(ecran === 'jeu' ? partie : null);
   majAide();
   majConfirmation();
   requestAnimationFrame(boucle);

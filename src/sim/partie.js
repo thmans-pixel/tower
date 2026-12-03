@@ -20,6 +20,7 @@ import { genererLabyrinthe, carteLabyrinthe, majChemin, cheminLabyrinthe, passag
  * `idCarte === 'labyrinthe'` : mode labyrinthe (spec 016), terrain tiré de `options.graine`.
  * `options.mutateurs` : noms de src/data/mutateurs.js (spec 026, lot 5) ; ignorés en labyrinthe et en mode infini.
  * `options.tours` : sortes permises (défi de la semaine, lot 6) ; les autres sont refusées par `poser`.
+ * `options.course` (labyrinthe, lot 7) : course de `LABYRINTHE.vaguesCourse` vagues, que l'objectif des vies ne termine pas.
  */
 export function nouvellePartie(idCarte = 'prairie', difficulte = 'normal', options = {}) {
   // Une carte de la campagne par son nom, ou une carte aléatoire déjà décrite (src/sim/generateur.js).
@@ -29,12 +30,13 @@ export function nouvellePartie(idCarte = 'prairie', difficulte = 'normal', optio
   if (!def || !def.ouverte) throw new Error('Carte indisponible : ' + idCarte);
   const diff = DIFFICULTES[difficulte];
   if (!diff) throw new Error('Difficulté inconnue : ' + difficulte);
+  const course = maze && !!options.course;
   const s = {
     difficulte, multNombre: diff.nombre || 1, multGain: diff.gain || 1, multPV: diff.pv * (maze ? LABYRINTHE.multPV : 1), pvParVague: def.pvParVague || 0, compteVague: diff.compte, multVitesse: def.vitesse || 1,
     carte: maze ? carteMaze : construireCarte(def),
     labyrinthe: maze ? { objectif: LABYRINTHE.objectif, murs: carteMaze.murs, prevus: [], popMax: carteMaze.lab.popMax, tpPris: new Set() } : null,
     or: Math.round(def.orDepart * diff.or), vies: diff.vies, viesDepart: diff.vies,
-    vague: 0, nbVagues: options.infini || maze ? Infinity : def.vagues.length, infini: !!options.infini,
+    vague: 0, nbVagues: course ? LABYRINTHE.vaguesCourse : options.infini || maze ? Infinity : def.vagues.length, infini: !!options.infini,
     temps: 0,
     tours: [], ennemis: [], projectiles: [],
     lancement: null,          // vague en train d'arriver : { vague, file: [{ sorte, a }], t }
@@ -45,6 +47,9 @@ export function nouvellePartie(idCarte = 'prairie', difficulte = 'normal', optio
     fin: null,                // 'victoire' ou 'defaite'
     toursPermises: Array.isArray(options.tours) ? options.tours.filter((t) => TOURS[t]) : null,
     defi: null,               // semaine du défi (« 2026-S49 »), posée par nouvellePartieDefi
+    courseLaby: course,       // labyrinthe en différé (lot 7)
+    fil: [],                  // à chaque lancement de vague : { t, vies, aTerre } (course en différé, src/sim/course.js)
+    fantome: null,            // course d'un ami que l'on affronte, posée par nouvellePartieCourse
     abattus: 0, orGagne: 0,
     orVague: {},              // or des monstres de chaque vague, tant que son bonus n'est pas versé
     vendues: [],              // tours vendues, gardées jusqu'à la fin des vagues où elles ont frappé
@@ -380,6 +385,7 @@ export function appelerVague(s) {
   const bonus = bonusAppel(s);
   if (bonus > 0) { s.or += bonus; s.orGagne += bonus; ev(s, 'bonusAppel', { or: bonus }); }
   s.vague++;
+  s.fil.push({ t: s.temps, vies: s.vies, aTerre: s.labyrinthe ? s.abattus : 0 });
   const file = [];
   let a = 0;
   for (const [sorte, effectif, ecart] of vagueN(s, s.vague)) {
@@ -416,7 +422,7 @@ export function scoreInfini(s) {
 
 /** Composition d'une vague (numérotée à partir de 1), pour l'aperçu. */
 export function composition(s, n) {
-  const v = vagueN(s, n);
+  const v = n > s.nbVagues ? null : vagueN(s, n);
   if (!v) return [];
   const tot = {};
   for (const [sorte, nombre] of v) tot[sorte] = (tot[sorte] || 0) + effectifDe(s, sorte, nombre);
@@ -1225,7 +1231,7 @@ function metAterre(s, e, tour) {
   noterTue(s, e);
   s.vies++;
   ev(s, 'aTerre', { id: e.id, sorte: e.sorte, x: e.x, y: e.y, or: gain, vol: e.vol, boss: !!d.boss });
-  if (s.vies >= s.labyrinthe.objectif && !s.fin) { s.fin = 'victoire'; ev(s, 'victoire'); }
+  if (s.vies >= s.labyrinthe.objectif && !s.fin && !s.courseLaby) { s.fin = 'victoire'; ev(s, 'victoire'); }
 }
 
 /** Or des monstres et bonus de fin de vague, × 0,8 : compense la prime de la meilleure tour (0,8 × 1,25 = 1). Les restes s'additionnent. */
