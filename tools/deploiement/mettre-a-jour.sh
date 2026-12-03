@@ -48,6 +48,7 @@ principal() {
 
   VERSION="$(git -C "$SOURCE" rev-parse --short HEAD)"
   JOUR="$(git -C "$SOURCE" log -1 --format=%cs)"
+  HORODATAGE="$(git -C "$SOURCE" log -1 --date=format-local:'%d/%m/%Y %H:%M:%S' --format=%cd)"
 
   # Le jeu et rien d'autre. --checksum : un fichier inchangé n'est pas réécrit, le navigateur garde donc sa copie.
   rsync --recursive --checksum --delete --delete-excluded \
@@ -67,6 +68,6 @@ principal() {
     echo "Hall of fame relancé."
   fi
 
-  echo "En ligne : version $VERSION du $JOUR, dans $SITE"
+  echo "En ligne : version $VERSION du $HORODATAGE, dans $SITE"
 }
 principal "$@"

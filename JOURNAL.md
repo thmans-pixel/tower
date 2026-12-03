@@ -104,3 +104,10 @@ Fait : commande de mise en ligne et webapp my_webapp__4 ajoutées au CLAUDE.md ;
 Fichiers : CLAUDE.md, JOURNAL.md, ~/.claude/CLAUDE.md (hors dépôt).
 Piège : ~/.claude/CLAUDE.md ne vaut que sur thnas ; pour le PC et le nuage, le porter dans claude-maison.
 Prochaine étape : lancer la mise en ligne, critère 34 sur un second appareil, puis spec 027 (multijoueur) à concevoir.
+
+## 2026-12-03 — thnas — mise en ligne : date lisible
+Fait : la ligne « En ligne : version … » affiche la date et l'heure de la version en jj/mm/aaaa hh:mm:ss ; version.json inchangé (le jeu le lit).
+État : fini (syntaxe vérifiée, script non lancé) ; ajouté à la PR #67 ; abbb3dd est en ligne.
+Fichiers : tools/deploiement/mettre-a-jour.sh, JOURNAL.md.
+Piège : le script se met à jour en cours de route : le nouveau format n'apparaît qu'au deuxième lancement après fusion.
+Prochaine étape : fusionner #67, critère 34 sur un second appareil, puis spec 027 (multijoueur) à concevoir.
