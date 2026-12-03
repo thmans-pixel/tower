@@ -2,7 +2,7 @@
 numero: 027
 titre: Coopération à deux en ligne
 depot: autre (thmans-pixel/tower)
-statut: à valider
+statut: validée
 date: 2026-12-03
 ---
 
