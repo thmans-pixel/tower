@@ -20,6 +20,15 @@ effets et animations : `docs/specs/012-effets-et-animations.md` (lots A, B et C 
 - Données (tours, ennemis, vagues, cartes, sortes de décor) dans `src/data/`, textes à l'écran en français.
 - Pas d'étape de construction ni de dépendance npm : modules ES servis tels quels.
 
+## Mettre en ligne
+
+Après fusion dans `main`, Thibault lance sur thnas (webapp YunoHost du jeu : `my_webapp__4`) :
+
+`sudo bash /var/lib/tower/source/tools/deploiement/mettre-a-jour.sh /var/www/my_webapp__4/www`
+
+La commande copie `main` sur le site puis redémarre `tower-hall`. La version en ligne se lit sur
+https://tower.izicraft.fr/version.json. Toujours donner la commande complète, sans numéro à remplacer.
+
 ## Vérifier
 
 - `npm test` doit passer avant toute PR.

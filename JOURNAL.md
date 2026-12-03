@@ -97,3 +97,17 @@ Fait : tests relancés sur les deux branches (28/28 et 29/29 avec structuredClon
 Fichiers : JOURNAL.md.
 Piège : fusionner #65 avant #66 ; tools/deploiement/mettre-a-jour.sh copie le jeu puis relance le hall dans le même passage.
 Prochaine étape : fusionner #65 puis #66, mise en ligne (sudo, par Thibault), critère 34 sur un second appareil, puis spec 027 (multijoueur) à concevoir.
+
+## 2026-12-03 — thnas — mémo de mise en ligne et préférences permanentes
+Fait : commande de mise en ligne et webapp my_webapp__4 ajoutées au CLAUDE.md ; ~/.claude/CLAUDE.md créé (questions une par une et argumentées, commandes complètes).
+État : fini ; #65 et #66 fusionnées ; en ligne encore 944e81e au moment d'écrire.
+Fichiers : CLAUDE.md, JOURNAL.md, ~/.claude/CLAUDE.md (hors dépôt).
+Piège : ~/.claude/CLAUDE.md ne vaut que sur thnas ; pour le PC et le nuage, le porter dans claude-maison.
+Prochaine étape : lancer la mise en ligne, critère 34 sur un second appareil, puis spec 027 (multijoueur) à concevoir.
+
+## 2026-12-03 — thnas — mise en ligne : date lisible
+Fait : la ligne « En ligne : version … » affiche la date et l'heure de la version en jj/mm/aaaa hh:mm:ss ; version.json inchangé (le jeu le lit).
+État : fini (syntaxe vérifiée, script non lancé) ; ajouté à la PR #67 ; abbb3dd est en ligne.
+Fichiers : tools/deploiement/mettre-a-jour.sh, JOURNAL.md.
+Piège : le script se met à jour en cours de route : le nouveau format n'apparaît qu'au deuxième lancement après fusion.
+Prochaine étape : fusionner #67, critère 34 sur un second appareil, puis spec 027 (multijoueur) à concevoir.
