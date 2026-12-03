@@ -286,6 +286,7 @@ export class Interface {
   montrerEcran(nom) {
     $('ecran-titre').hidden = nom !== 'titre';
     $('ecran-cartes').hidden = nom !== 'cartes';
+    $('editeur').hidden = true;
     $('fin').hidden = true; $('question').hidden = true;   // aussi en entrant en jeu : « Rejouer » ne doit pas laisser le voile de fin
   }
 
@@ -368,6 +369,7 @@ export class Interface {
           <button id="b-hasard" class="petit">Au hasard</button></div>
         <p class="alea-note">Même numéro, même carte : donnez-le à quelqu’un pour qu’il la joue aussi.</p>
         <button id="b-jouer-alea" class="grand">Jouer la carte n° ${alea.graine}</button>
+        <button id="b-creer-carte" class="petit">Créer une carte</button>
         <p class="alea-note">Cartes aléatoires gagnées en ${DIFFICULTES[prog.difficulte].nom} : ${gagnees}</p>
         ${recordMutateurs(prog, { aleatoire: { theme: alea.theme, graine: alea.graine, nbVagues: alea.longueur } }, prog.difficulte, mutateurs)}
       </div></div>`;
@@ -380,6 +382,7 @@ export class Interface {
       this.a.alea({ graine: n });
     };
     $('b-jouer-alea').onclick = () => this.a.jouerAleatoire();
+    $('b-creer-carte').onclick = () => this.a.creerCarte();
   }
 
   /** Labyrinthe (spec 016) : les règles en bref, l'aperçu du terrain tiré au sort, puis Jouer. */
@@ -466,6 +469,7 @@ export class Interface {
     const lignes = [
       ['Difficulté', DIFFICULTES[s.difficulte]?.nom || ''],
       ...(s.carte.def.aleatoire ? [['Carte', `n° ${s.carte.def.aleatoire.graine}`]] : []),
+      ...(s.carte.def.dessinee ? [['Carte', 'créée à la main']] : []),
       s.labyrinthe ? ['Vagues jouées', String(s.vague)] : s.infini ? ['Vagues repoussées', String(scoreInfini(s))] : ['Vague atteinte', `${s.vague} / ${s.nbVagues}`],
       s.labyrinthe ? ['Vies', `${s.vies} / ${s.labyrinthe.objectif}`] : ['Vies restantes', `${s.vies} / ${s.viesDepart}`],
       [s.labyrinthe ? 'Mises à terre' : 'Ennemis abattus', nb(s.abattus)],

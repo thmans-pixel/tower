@@ -14,6 +14,7 @@ import { genererCarte } from './sim/generateur.js';
 import { filtrerMutateurs } from './data/mutateurs.js';
 import { scoreInfini } from './sim/partie.js';
 import { HallUi } from './ui/hall.js';
+import { EditeurUi } from './ui/editeur.js';
 import { charger, enregistrer, effacer, chargerReglages, chargerReglagesTours } from './ui/sauvegarde.js';
 import { appliquerReglages, reglagesModifies as difficulteModifiee } from './data/difficultes.js';
 import { appliquerReglagesTours, reglagesToursModifies } from './data/reglages-tours.js';
@@ -107,6 +108,7 @@ const interfaceJeu = new Interface({
     son.jouer('clic');
   },
   jouerAleatoire: () => commencer(genererCarte(alea.graine, alea.theme, alea.longueur)),
+  creerCarte: () => { son.jouer('clic'); editeurUi.ouvrir(); },
   jouerLabyrinthe: () => commencer('labyrinthe', true),
   autreLabyrinthe: () => { laby.vignette = null; afficherCartes(); son.jouer('clic'); },
   progression: () => progression,
@@ -132,6 +134,14 @@ const interfaceJeu = new Interface({
 const hallUi = new HallUi({
   progression: () => progression,
   retenir: (changements) => { Object.assign(progression, changements); enregistrer(progression); },
+  son: (nom) => son.jouer(nom),
+});
+
+// Éditeur de cartes (spec 026, lot 9) : une carte créée se joue comme une carte aléatoire, jamais classée.
+const editeurUi = new EditeurUi({
+  progression: () => progression,
+  retenir: (q) => { progression = q; enregistrer(progression); },
+  jouer: (carte) => commencer(carte),
   son: (nom) => son.jouer(nom),
 });
 
@@ -268,6 +278,9 @@ function bilanPartie(s) {
       enregistrer(progression);
       bilan.record = r.record;
     }
+  } else if (s.carte.def.dessinee) {
+    // Carte créée : ni étoiles, ni compteur, ni classement ; seul le record avec mutateurs (plus bas).
+    bilan.etoiles = etoilesPartie(s);
   } else if (s.carte.def.aleatoire) {
     if (s.fin === 'victoire') { progression = enregistrerAleatoire(progression, s.difficulte); enregistrer(progression); }
   } else if (s.infini) {

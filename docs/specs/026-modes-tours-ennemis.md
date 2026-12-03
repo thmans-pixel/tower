@@ -311,9 +311,9 @@ Chacun se vérifie par un test automatique (`npm test`) ou une manipulation pré
     local est gardé. — *Test.*
 
 **Lot 9**
-33. [ ] `carteDessinee` refuse un tracé coupé, qui se touche ou trop court, avec la raison ; accepte un tracé valide, et la
+33. [x] `carteDessinee` refuse un tracé coupé, qui se touche ou trop court, avec la raison ; accepte un tracé valide, et la
     carte se joue avec `nouvellePartie`. — *Test.*
-34. [ ] Le code de carte redonne exactement la même carte ; on peut tracer, copier le code, le relire sur un autre appareil et
+34. [~] Le code de carte redonne exactement la même carte ; on peut tracer, copier le code, le relire sur un autre appareil et
     jouer. — *Test + manipulation.*
 
 **Tous les lots**
@@ -473,3 +473,12 @@ Puis spec 027 : multijoueur en ligne (coop, duel), code de salon.
   plus au total ; noms des talents ; étoiles appliquées aux soldats.
 - **Suite** : lot 9 (éditeur de cartes) avant les lots 6 à 8.
 
+### Lot 9 — Éditeur de cartes (2026-12-03)
+- **Fait** : `src/sim/editeur.js` (`prolonger`, `reculer`, `verifier`, `refus`, `carteDessinee`, `codeCarte`, `lireCodeCarte`),
+  écran `src/ui/editeur.js` ouvert par « Créer une carte » (carte aléatoire), `progression.cartesCreees` (5 au plus). Une carte créée
+  n'est ni classée ni comptée dans les cartes aléatoires gagnées ; les mutateurs cochés s'y appliquent. Tests : `tests/editeur.test.js`.
+- **Précisions** : un trait droit peut être posé d'un coup (clic plus loin ou glisser) ; « se toucher » = deux cases à 2 cases au plus
+  en ligne, ou en diagonale, sans l'être aussi le long du tracé (les 500 premiers tracés du générateur passent) ; la longueur de 30 à 90
+  porte sur le premier chemin seulement ; la seconde entrée s'arrête dès qu'elle touche le chemin.
+- **Reste à vérifier à la main** (critère 34) : tracer à la souris et au doigt, copier le code, le relire sur un autre appareil ; taille
+  des cases sur téléphone en portrait.

@@ -2,11 +2,12 @@
 // Données pures : la lecture et l'écriture dans le navigateur sont dans src/ui/sauvegarde.js.
 import { DIFFICULTES, NB_PRESTIGES, estPrestige } from '../data/difficultes.js';
 import { formePseudo } from '../data/pseudos.js';
+import { lireCodeCarte } from './editeur.js';
 
 export const ORDRE_CARTES = ['prairie', 'desert', 'montagne'];
 
 export function progressionVide() {
-  return { version: 1, debloquees: ['prairie'], etoiles: {}, infini: {}, aleatoires: {}, labyrinthe: {}, mutateurs: {}, reglesLaby: 2, difficulte: 'normal', son: true, volMusique: 0.6, volEffets: 0.8, effetsReduits: false, vivaldi: false, prestige: 0, barresVie: false, infiniOuvert: false, enfant: false, ageRepondu: false, pseudo: '', pseudoEnfant: '' };
+  return { version: 1, debloquees: ['prairie'], etoiles: {}, infini: {}, aleatoires: {}, labyrinthe: {}, mutateurs: {}, cartesCreees: [], reglesLaby: 2, difficulte: 'normal', son: true, volMusique: 0.6, volEffets: 0.8, effetsReduits: false, vivaldi: false, prestige: 0, barresVie: false, infiniOuvert: false, enfant: false, ageRepondu: false, pseudo: '', pseudoEnfant: '' };
 }
 
 /** Étoiles d'une partie gagnée : 3 à 90 % des vies ou plus, 2 à 50 % ou plus, 1 sinon ; 0 si perdue. */
@@ -85,11 +86,20 @@ export function enregistrerLabyrinthe(p, difficulte, vagues) {
 
 /** Combien de cartes aléatoires gardent un record avec mutateurs (les plus anciennes sont oubliées). */
 export const MAX_RECORDS_ALEA = 20;
-const CLE_ALEA = /^alea:(prairie|desert|montagne):[0-9]{1,5}:[0-9]{1,2}$/;
+const CLE_ALEA = /^(alea:(prairie|desert|montagne):[0-9]{1,5}:[0-9]{1,2}|dessin:[0-9a-f]{8})$/;   // cartes aléatoires et créées
 const cleCarteMutateurs = (c) => ORDRE_CARTES.includes(c) || CLE_ALEA.test(c);
 
-/** Clé du record d'une carte : le nom d'une carte de la campagne, ou une carte aléatoire décrite (genererCarte). */
-export const cleMutateurs = (carte) => (typeof carte === 'string' ? carte : `alea:${carte.aleatoire.theme}:${carte.aleatoire.graine}:${carte.aleatoire.nbVagues}`);
+/** Clé du record d'une carte : le nom d'une carte de la campagne, ou une carte décrite (genererCarte, carteDessinee). */
+export const cleMutateurs = (carte) => (typeof carte === 'string' ? carte
+  : carte.dessinee ? `dessin:${carte.dessinee.empreinte}` : `alea:${carte.aleatoire.theme}:${carte.aleatoire.graine}:${carte.aleatoire.nbVagues}`);
+
+/** Éditeur (spec 026, lot 9) : les dernières cartes créées ou lues restent sur l'appareil, la plus récente en tête. */
+export const MAX_CARTES_CREEES = 5;
+export function retenirCarte(p, code) {
+  const q = structuredClone(p);
+  q.cartesCreees = [code, ...q.cartesCreees.filter((c) => c !== code)].slice(0, MAX_CARTES_CREEES);
+  return q;
+}
 
 /** Meilleur score avec mutateurs (spec 026, lot 5) par carte et difficulté ; renvoie { progression, record }. */
 export function enregistrerMutateurs(p, carte, difficulte, score) {
@@ -129,6 +139,7 @@ export function relire(brut) {
     if (!cleCarteMutateurs(c) || !scores || typeof scores !== 'object') continue;
     for (const [d, n] of Object.entries(scores)) if (DIFFICULTES[d] && Number.isInteger(n) && n > 0) (p.mutateurs[c] ||= {})[d] = n;
   }
+  if (Array.isArray(brut.cartesCreees)) p.cartesCreees = [...new Set(brut.cartesCreees.filter((c) => lireCodeCarte(c).ok))].slice(0, MAX_CARTES_CREEES);
   if (typeof brut.son === 'boolean') p.son = brut.son;
   if (typeof brut.effetsReduits === 'boolean') p.effetsReduits = brut.effetsReduits;
   if (Number.isInteger(brut.prestige) && brut.prestige >= 0) p.prestige = Math.min(NB_PRESTIGES, brut.prestige);

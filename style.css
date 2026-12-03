@@ -444,3 +444,12 @@ body.mobile #classement { width: min(300px, 70%); font-size: 14px; }
 .pseudo-propose { flex: 1; align-self: center; font-size: 20px; color: var(--or); }
 .hall-resultat { list-style: none; margin: 4px 0 0; padding: 0; font: 15px var(--texte-police); display: grid; gap: 3px; }
 body.mobile .hall-liste { max-height: 40vh; }
+
+/* Éditeur de cartes (spec 026, lot 9) */
+#editeur-toile { display: block; width: min(100%, 90vh); height: auto; aspect-ratio: 3 / 2; margin: 0 auto; border: 3px solid var(--nuit); border-radius: 4px; touch-action: none; cursor: crosshair; }
+.editeur .rangee { margin-top: 8px; }
+.editeur .difficultes { margin: 0 0 8px; }
+#ed-message { min-height: 1.4em; }
+#ed-message.erreur { color: #ff9a8a; font-weight: 700; }
+.ed-recentes { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; margin-top: 8px; }
+body.mobile .editeur { padding: 12px 8px; }

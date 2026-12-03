@@ -54,3 +54,10 @@ Fait : 6 mutateurs (cases à cocher), score et record local, rien au hall, tests
 Fichiers : src/data/mutateurs.js, src/sim/{partie,progression,hall}.js, src/main.js, src/ui/interface.js, src/render/vue.js, index.html, style.css, tests/mutateurs.test.js.
 Piège : `infini.test.js` (équilibre Montagne) échoue depuis la spec 025 ; Node 16 : `NODE_OPTIONS=--require` d'un petit `structuredClone` fait passer les autres.
 Prochaine étape : essayer au navigateur les lots 4 et 5, PR des lots 3b, 4, 5, puis `/realiser 026 lot 6` (défi, relecture gardien-enfants).
+
+## 2026-12-03 — thnas — spec 026 : décisions sur 3b-5, PR #59 à #62, lot 9 (éditeur de cartes)
+Fait : soin des soldats hors combat, « Relève ! », test Montagne adapté ; PR empilées #59 à #62 ; éditeur de cartes (tracé, seconde entrée, code TDM1, 5 dernières cartes), tests.
+État : lot 9 fini côté logique, écran essayé avec une page simulée seulement ; branche spec-026-lot-9-editeur non poussée.
+Fichiers : src/sim/{editeur,generateur,progression}.js, src/ui/{editeur,interface}.js, src/main.js, index.html, style.css, tests/editeur.test.js.
+Piège : fusionner les PR dans l'ordre #59, #60, #61, #62 ; hall à mettre à jour avant le jeu (`mettre-a-jour.sh`).
+Prochaine étape : essayer au navigateur (lots 3b, 4, 5, 9), PR du lot 9, puis lot 6, 7 ou 8.
