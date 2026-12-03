@@ -52,6 +52,7 @@
       <aside id="classement" hidden></aside>
       <div id="pause" hidden>Pause</div>
       <div id="aide-case" role="tooltip" hidden></div>
+      <div id="fantome" hidden></div>
       <div id="barre-boss" hidden><span id="nom-boss"></span><div class="jauge"><i id="jauge-boss"></i></div></div>
     </div>
   </main>
@@ -102,6 +103,7 @@
     <div class="rangee">
       <button id="b-retour" class="petit">Retour</button>
       <button id="b-hall-cartes" class="petit">Hall of fame</button>
+      <button id="b-course" class="petit">Course : lire un code</button>
       <button id="b-vivaldi" class="petit" aria-pressed="false" title="Joue les enregistrements de Vivaldi à la place des airs synthétisés">Musique : synthé</button>
       <button id="b-transfert" class="petit">Transférer ma progression</button>
       <button id="b-effacer" class="petit">Effacer la progression</button>
@@ -116,6 +118,14 @@
     <dl id="fin-bilan" class="bilan"></dl>
     <div id="fin-podium" hidden></div>
     <p id="fin-nouveau" class="nouveau" hidden></p>
+    <div id="fin-course" class="fin-course" hidden>
+      <p id="fin-verdict" class="nouveau" hidden></p>
+      <button id="b-defier" class="petit">Défier un ami</button>
+      <div id="fin-code" hidden>
+        <p class="alea-note">Donne ce code : ton ami jouera la même partie contre ton fantôme. Il ne contient pas ton pseudo.</p>
+        <div class="alea-numero"><input id="code-course" readonly aria-label="Code de course"><button id="b-course-copier" class="petit">Copier</button></div>
+      </div>
+    </div>
     <div id="fin-hall" class="fin-hall" hidden>
       <h3>Hall of fame</h3>
       <p id="hall-resume" class="alea-note"></p>
@@ -179,6 +189,19 @@
     <div class="rangee">
       <button id="b-ed-jouer" class="grand">Jouer cette carte</button>
       <button id="b-ed-fermer" class="petit">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<div id="course" class="voile" hidden>
+  <div class="carton transfert">
+    <h2>Course contre un fantôme</h2>
+    <p class="alea-note">Collez le code d’un ami : vous jouez la même partie et son fantôme vous suit. Rien n’est envoyé sur Internet.</p>
+    <div class="alea-numero"><input id="course-code" placeholder="TDC1-…" autocomplete="off" spellcheck="false" aria-label="Code de course"><button id="b-course-lire" class="petit">Lire</button></div>
+    <p id="course-resume" class="alea-note" aria-live="polite"></p>
+    <div class="rangee">
+      <button id="b-course-jouer" class="grand" hidden>Courir contre ce fantôme</button>
+      <button id="b-course-fermer" class="petit">Fermer</button>
     </div>
   </div>
 </div>

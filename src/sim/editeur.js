@@ -8,6 +8,7 @@ import { CARTES } from '../data/cartes.js';
 import { genererVague } from '../data/vagues.js';
 import { THEMES, LONGUEURS, CHATEAU, PORTE, pvParVagueSelon } from './generateur.js';
 import { COLS, ROWS } from './const.js';
+import { ecrireCode, ouvrirCode } from './code.js';
 
 export const LONGUEUR_MIN = 30, LONGUEUR_MAX = 90;
 export const GRAINE_MAX = 99999;
@@ -158,43 +159,13 @@ export function carteDessinee(d) {
 // ---------------------------------------------------------------- code de carte « TDM1-… » (aucune donnée personnelle)
 
 const PREFIXE = 'TDM1-';
-const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const PAS = [[1, 0], [0, 1], [-1, 0], [0, -1]];   // directions, sur 2 bits
-
-function somme(octets) {
-  let a = 1, b = 7;
-  for (const o of octets) { a = (a + o) % 251; b = (b + a) % 251; }
-  return [a, b];
-}
 
 /** Empreinte courte d'un code (clé du record avec mutateurs). */
 function empreinte(texte) {
   let h = 0x811c9dc5;
   for (let i = 0; i < texte.length; i++) h = Math.imul(h ^ texte.charCodeAt(i), 0x01000193) >>> 0;
   return h.toString(16).padStart(8, '0');
-}
-
-function enBase64(octets) {
-  let s = '', reste = 0, bits = 0;
-  for (const o of octets) {
-    reste = (reste << 8) | o; bits += 8;
-    while (bits >= 6) { bits -= 6; s += B64[(reste >> bits) & 63]; }
-    reste &= (1 << bits) - 1;
-  }
-  return bits ? s + B64[(reste << (6 - bits)) & 63] : s;
-}
-
-function deBase64(texte) {
-  const octets = [];
-  let reste = 0, bits = 0;
-  for (const ch of texte) {
-    const v = B64.indexOf(ch);
-    if (v < 0) return null;
-    reste = (reste << 6) | v; bits += 6;
-    if (bits >= 8) { bits -= 8; octets.push((reste >> bits) & 255); }
-    reste &= (1 << bits) - 1;
-  }
-  return octets;
 }
 
 /** Un tracé : ligne de départ, nombre de pas, puis les directions par paquets de 4 dans un octet. */
@@ -227,19 +198,13 @@ export function codeCarte(d) {
   const octets = [ORDRE_THEMES.indexOf(d.theme), d.nbVagues, d.graine >> 16, (d.graine >> 8) & 255, d.graine & 255];
   ecrireTrace(d.chemin, octets);
   if (d.branche.length) ecrireTrace(d.branche, octets);
-  octets.push(...somme(octets));
-  return PREFIXE + enBase64(octets);
+  return ecrireCode(PREFIXE, octets);
 }
 
 /** Relit un code collé : { ok: true, dessin, carte } ou { ok: false } s'il est abîmé ou décrit une carte refusée. */
 export function lireCodeCarte(texte) {
-  if (typeof texte !== 'string' || texte.length > 400) return { ok: false };
-  const t = texte.replace(/\s/g, '');
-  if (t.slice(0, PREFIXE.length).toUpperCase() !== PREFIXE) return { ok: false };
-  const octets = deBase64(t.slice(PREFIXE.length));
-  if (!octets || octets.length < 9) return { ok: false };
-  const corps = octets.slice(0, -2), [a, b] = somme(corps);
-  if (octets[octets.length - 2] !== a || octets[octets.length - 1] !== b) return { ok: false };
+  const corps = ouvrirCode(PREFIXE, texte, 400);
+  if (!corps || corps.length < 7) return { ok: false };
   const principal = lireTrace(corps, 5);
   if (!principal) return { ok: false };
   let branche = [];

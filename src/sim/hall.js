@@ -21,7 +21,7 @@ export function scoreHall(s, idCarte) {
     const v = scoreDefi(s);
     return v >= 1 ? [{ classement: 'defi', carte: s.defi, valeur: v }] : [];
   }
-  if (s.toursPermises) return [];
+  if (s.toursPermises || s.courseLaby) return [];   // la course de labyrinthe a ses propres règles
   if (s.mutateurs && s.mutateurs.length) return [];   // spec 026 : les mutateurs ont leur record sur l'appareil seulement
   if (!ORDRE_DIFFICULTES.includes(s.difficulte) && !estPrestige(s.difficulte)) return [];   // spec 023 : les prestiges sont classés
   const maze = !!s.labyrinthe;

@@ -2,6 +2,7 @@
 // dessus (`cible: 'monstre'`), soit sur la tour construite dessus (`cible: 'tour'`). Les volants les ignorent.
 export const LABYRINTHE = {
   objectif: 100,          // vies à atteindre pour gagner
+  vaguesCourse: 15,       // course en différé (spec 026) : toujours 15 vagues, l'objectif ne termine pas la partie
   orDepart: 250,
   prixMur: 2,             // revendu au prix plein (5 au départ : un labyrinthe complet coûtait trop face aux tours)
   partOr: 0.5,            // part de l'or habituel rendue par une mise à terre

@@ -75,3 +75,11 @@ Fait : essais Chromium ; corrigé l'écran figé à l'ouverture d'une tour de ni
 Fichiers : src/ui/interface.js, style.css, docs/specs/026-modes-tours-ennemis.md.
 Piège : ne pas mettre main en ligne avant la fusion de ce correctif ; navigateur disponible dans ~/outils-captures.
 Prochaine étape : PR du lot 9 puis du lot 6 (porte le correctif), critère 34 sur un second appareil, puis lot 7.
+
+## 2026-12-03 — thnas — spec 026 : PR #63 et #64, lot 7 (course contre un fantôme)
+Fait : PR #63 (rattrapage lots 4-5 + lot 9) et #64 (lot 6 + correctif) ; lot 7 codé, testé et essayé au navigateur (course de labyrinthe à part, décision de Thibault).
+État : lot 7 fini, branche spec-026-lot-7-course non poussée ; npm test 28/28 (structuredClone ajouté).
+Fichiers : src/sim/{course,code,partie,editeur,hall}.js, src/ui/{course,interface}.js, src/main.js, index.html, style.css, tests/course.test.js.
+Piège : #60 à #62 avaient été fusionnées dans leurs branches de base : sans #63, les lots 4 et 5 ne sont pas dans main (le bug d'écran figé non plus).
+Prochaine étape : fusionner #63 puis #64, PR du lot 7, hall à mettre à jour avant le jeu, puis lot 8 (boss rush).
+
