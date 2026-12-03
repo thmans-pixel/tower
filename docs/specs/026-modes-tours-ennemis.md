@@ -463,3 +463,13 @@ Puis spec 027 : multijoueur en ligne (coop, duel), code de salon.
 - **À vérifier à la main** : écran des cartes (liste des mutateurs, mobile), écran de fin.
 - `npm test` (Node 16 avec un `structuredClone` ajouté le temps de l'essai) : seul échec, le test d'équilibre de la Montagne
   (`infini.test.js`), déjà en échec sur `origin/main` avant les lots 4 et 5.
+
+### Décisions de Thibault (2026-12-03), après les lots 3b à 5
+- **Garnison** : hors combat, les soldats debout récupèrent 10 % des PV du groupe par seconde (`SOIN_GARNISON`) ; un soldat tombé
+  ne revient qu'avec un nouveau groupe. Le texte au retour d'un groupe devient « Relève ! » ; ni texte à la pose ni au déplacement.
+- **Test d'équilibre de la Montagne** adapté à la spec 025 : gagnée en Facile, vague 18 au moins en Normal.
+- **Gardés tels quels** : Budget fixe × 20 ; « Or ÷ 2 » sans la Tour d'or ni la revente ; portée du Brouillard ; mutateurs oubliés au
+  rechargement ; prix de la Garnison (90 / 150) et de la Tour d'or (120 / 200) ; Chevaliers 10 dégâts/s par soldat ; Banque 50 au
+  plus au total ; noms des talents ; étoiles appliquées aux soldats.
+- **Suite** : lot 9 (éditeur de cartes) avant les lots 6 à 8.
+

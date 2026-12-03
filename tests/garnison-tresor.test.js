@@ -258,3 +258,31 @@ test('les fiches se construisent sans valeur vide', () => {
   assert.ok(!ficheTour('garnison', 'ç 9').includes('Tirs par s'));
   assert.ok(ficheTour('tresor', 'à 0').includes('n’attaque pas'));
 });
+
+test('hors combat, les soldats debout se soignent (10 % par seconde) sans relever un soldat tombé', () => {
+  const s = partie();
+  const t = poser(s, 'garnison', ...casePres(s)).tour;
+  avancer(s);
+  const g = s.renforts.find((x) => x.tour === t.id);   // 2 soldats de 80 PV
+  g.pv = 100;
+  secondes(s, 0.5);
+  assert.ok(Math.abs(g.pv - 108) < 0.5, 'PV ' + g.pv);
+  secondes(s, 5);
+  assert.equal(g.pv, 160);
+  g.pv = 30;                                           // un seul soldat debout
+  secondes(s, 10);
+  assert.equal(g.pv, 80);
+});
+
+test('le texte de relève n’accompagne que le retour d’un groupe détruit', () => {
+  const s = partie();
+  const t = poser(s, 'garnison', ...casePres(s)).tour;
+  s.evenements.length = 0;
+  avancer(s);
+  assert.deepEqual(s.evenements.filter((e) => e.type === 'garnison').map((e) => e.releve), [false]);
+  s.renforts.find((x) => x.tour === t.id).pv = 0;
+  s.evenements.length = 0;
+  secondes(s, 13);
+  assert.deepEqual(s.evenements.filter((e) => e.type === 'garnison').map((e) => e.releve), [true]);
+  assert.equal(s.evenements.some((e) => e.type === 'renforts'), false);
+});
