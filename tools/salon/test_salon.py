@@ -140,8 +140,47 @@ class Salons(unittest.IsolatedAsyncioTestCase):
         h.dire(t='refuser', n=1)
         self.assertEqual(await i.lire(), {'t': 'refuse'})
         self.assertEqual((await i.lire())['t'], 'coupe')
-        j, m = await self.demander(code)          # la place est libre
+        _, m = await self.demander(code)          # même connexion internet : plus rien n'arrive à l'hôte
+        self.assertEqual(m, {'t': 'refuse'})
+        self.assertTrue(await h.silence())
+        _, m = await self.demander(code, ip='10.8.0.1')
         self.assertEqual(m['t'], 'attente')
+
+    async def test_trois_refus_ferment_le_salon(self):
+        h, code = await self.hote()
+        for n in (1, 2, 3):
+            i, _ = await self.demander(code, ip=f'10.8.1.{n}')
+            await h.lire()
+            h.dire(t='refuser', n=n)
+            self.assertEqual(await i.lire(), {'t': 'refuse'})
+        self.assertEqual(await h.lire(), {'t': 'epuise'})
+        _, m = await self.demander(code, ip='10.8.1.9')
+        self.assertEqual(m['raison'], 'code')
+
+    async def test_demandes_retirees_comptent(self):
+        h, code = await self.hote()
+        for n in (1, 2, 3):
+            i, _ = await self.demander(code)
+            await h.lire()
+            i.dire(t='quitter')
+            self.assertEqual(await h.lire(), {'t': 'parti'})
+        self.assertEqual(await h.lire(), {'t': 'epuise'})
+        self.assertEqual(self.relais.salons, {})
+
+    async def test_demande_sans_reponse_expire(self):
+        salon.LIMITES['attenteAccord'] = 0.1
+        h, code = await self.hote()
+        i, _ = await self.demander(code)
+        await h.lire()
+        self.assertEqual(await i.lire(), {'t': 'expire'})
+        self.assertEqual(await h.lire(), {'t': 'expiree'})
+        j, m = await self.demander(code)          # expirée n'est pas refusée
+        self.assertEqual(m['t'], 'attente')
+        n = (await h.lire())['n']
+        h.dire(t='accepter', n=n)
+        self.assertEqual((await h.lire())['t'], 'entre')
+        await asyncio.sleep(0.2)                  # l'accord arrête le minuteur
+        self.assertTrue(await h.silence())
 
     async def test_accepter_ne_vise_que_la_demande_vue(self):
         h, code = await self.hote()

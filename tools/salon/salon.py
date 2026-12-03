@@ -16,7 +16,7 @@ https://tower.izicraft.fr).
 Messages du jeu (JSON) :  {t:'creer', pseudo, enfant} · {t:'rejoindre', code, pseudo, enfant} · {t:'accepter', n} ·
 {t:'refuser', n} · {t:'relai', d} (une fois accepté) · {t:'quitter'}
 Messages du salon :       salon{code} · attente · demande{n, pseudo} · entre{autre} · refuse · parti · ferme ·
-relai{d} · erreur{raison, erreur}
+relai{d} · expire (invité) · expiree (hôte) · epuise · erreur{raison, erreur}
 """
 import asyncio
 import base64
@@ -55,6 +55,8 @@ LIMITES = {
     'entete': 8192,
     'attenteEntete': 10,           # secondes pour la poignée de main
     'attenteSalon': 30,            # secondes pour créer ou rejoindre
+    'attenteAccord': 60,           # une demande sans réponse expire
+    'demandesPerdues': 3,          # refusées, expirées ou retirées : à la troisième, le salon ferme (nouveau code)
     'ping': 25,
     'silence': 70,                 # sans rien recevoir (même pas un « pong ») : coupé
     'tampon': 1_000_000,           # un destinataire trop lent est coupé
@@ -158,6 +160,14 @@ class Salon:
         self.invite = None
         self.accepte = False
         self.n = 0                 # numéro de la demande : « accepter » vise celle que l'hôte a vue
+        self.refusees = set()      # adresses refusées : elles ne dérangent plus ce salon (en mémoire)
+        self.perdues = 0
+        self.minuteur = None       # expiration de la demande en attente
+
+    def arreter_minuteur(self):
+        if self.minuteur:
+            self.minuteur.cancel()
+            self.minuteur = None
 
 
 class Relais:
@@ -216,6 +226,9 @@ class Relais:
             return joueur.erreur('code', 'Aucune partie avec ce code.')
         if salon.invite is not None:
             return joueur.erreur('complet', 'Cette partie a déjà deux joueurs.')
+        if joueur.adresse in salon.refusees:   # l'hôte n'en voit rien
+            joueur.dire(t='refuse')
+            return joueur.couper()
         # Le filtre protège celui qui lit : avec un enfant, les deux pseudos suivent les règles des enfants, avant tout
         # affichage. Le message ne dit ni lequel gêne, ni qui est un enfant.
         hote = salon.hote
@@ -227,23 +240,49 @@ class Relais:
         joueur.role, joueur.salon = 'invite', salon
         joueur.dire(t='attente')
         salon.hote.dire(t='demande', n=salon.n, pseudo=joueur.pseudo)
+        salon.minuteur = asyncio.get_running_loop().call_later(LIMITES['attenteAccord'], self.expirer, salon, salon.n)
+
+    def ecarter(self, salon, message):
+        """Renvoie l'invité d'une demande en attente."""
+        invite, salon.invite = salon.invite, None
+        invite.role = invite.salon = None
+        invite.dire(t=message)
+        invite.couper()
+        return invite
+
+    def demande_perdue(self, salon):
+        """Chaque demande montre un pseudo à l'hôte : un code n'en laisse passer que quelques-unes sans accord."""
+        salon.arreter_minuteur()
+        salon.perdues += 1
+        if salon.perdues >= LIMITES['demandesPerdues']:
+            hote = salon.hote
+            self.salons.pop(salon.code, None)
+            hote.role = hote.salon = None
+            hote.dire(t='epuise')
+            hote.couper()
+
+    def expirer(self, salon, n):
+        if self.salons.get(salon.code) is not salon or salon.invite is None or salon.accepte or salon.n != n:
+            return
+        self.ecarter(salon, 'expire')
+        salon.hote.dire(t='expiree')
+        self.demande_perdue(salon)
 
     def repondre(self, joueur, m, oui):
         salon = joueur.salon
         if joueur.role != 'hote' or salon.invite is None or salon.accepte or m.get('n') != salon.n:
             return   # demande disparue entre-temps : rien à faire
-        invite = salon.invite
         if oui:
+            salon.arreter_minuteur()
+            invite = salon.invite
             salon.accepte = True
             joueur.promouvoir('Hote')
             invite.promouvoir('Invite')
             joueur.dire(t='entre', autre=invite.pseudo)
             invite.dire(t='entre', autre=joueur.pseudo)
         else:
-            salon.invite = None
-            invite.role = invite.salon = None
-            invite.dire(t='refuse')
-            invite.couper()
+            salon.refusees.add(self.ecarter(salon, 'refuse').adresse)
+            self.demande_perdue(salon)
 
     def quitter(self, joueur):
         """Départ d'un joueur : l'hôte emporte le salon, l'invité libère sa place."""
@@ -252,6 +291,7 @@ class Relais:
         if salon is None:
             return
         if role == 'hote':
+            salon.arreter_minuteur()
             self.salons.pop(salon.code, None)
             invite, salon.invite = salon.invite, None
             if invite:
@@ -259,8 +299,11 @@ class Relais:
                 invite.dire(t='ferme')
                 invite.couper()
         elif salon.invite is joueur:
+            en_attente = not salon.accepte
             salon.invite, salon.accepte = None, False
             salon.hote.dire(t='parti')
+            if en_attente:
+                self.demande_perdue(salon)
 
     def recevoir(self, joueur, texte):
         try:

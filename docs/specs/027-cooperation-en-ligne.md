@@ -38,6 +38,8 @@ Thibault veut que deux joueurs, chacun sur son appareil, défendent **la même p
   message qui ne dit ni lequel gêne ni qui est un enfant).
 - L'hôte reçoit un code de 4 lettres. L'invité le tape ; l'hôte voit son pseudo et **accepte ou refuse**. Rien de la
   partie n'est envoyé avant l'accord.
+- Une personne refusée (sa connexion internet) ne peut plus déranger ce salon. Une demande sans réponse expire après
+  60 secondes. À la **troisième** demande sans accord (refusée, expirée ou retirée), le salon ferme : nouveau code.
 - Un salon contient deux joueurs au plus. Il disparaît quand la partie est quittée, ou après 5 minutes sans l'hôte.
 
 ### Partie
@@ -164,5 +166,6 @@ Thibault veut que deux joueurs, chacun sur son appareil, défendent **la même p
 - Défi de la semaine jouable à deux, non classé ; course contre un fantôme laissée en solo.
 - Envoi au hall « à deux » avec l'accord des deux joueurs.
 - Lot 1, après relecture : le filtre des pseudos de salon protège celui qui lit.
+- Lot 1, après relecture : refus définitif, demande qui expire après 60 s, salon fermé à la troisième demande sans accord.
 - Continuer seul : la partie n'est classée nulle part ; une victoire débloque.
 - Don d'or : bouton « Donner 50 » en mode chacun sa bourse.

@@ -178,6 +178,13 @@ export class SalonUi {
       this.dire(`« ${qui} » est parti.`);
     } else if (m.t === 'refuse') {
       return finir('La demande a été refusée.');
+    } else if (m.t === 'expire') {
+      return finir('Pas de réponse : la demande a expiré.');
+    } else if (m.t === 'expiree' && this.hote) {
+      this.demande = null;
+      this.dire('La demande a expiré.');
+    } else if (m.t === 'epuise') {
+      return finir('Trois demandes sans accord : cette partie est fermée. Créez-en une nouvelle pour avoir un autre code.');
     } else if (m.t === 'ferme') {
       return finir('La partie a été quittée par son créateur.');
     } else if (m.t === 'erreur') {
