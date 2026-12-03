@@ -17,6 +17,8 @@ import { scoreInfini } from './sim/partie.js';
 import { HallUi } from './ui/hall.js';
 import { EditeurUi } from './ui/editeur.js';
 import { SalonUi } from './ui/salon.js';
+import { Deux } from './ui/deux.js';
+import { entreePartie, lisser } from './sim/instantane.js';
 import { CourseUi } from './ui/course.js';
 import { nouvellePartieCourse } from './sim/course.js';
 import { charger, enregistrer, effacer, chargerReglages, chargerReglagesTours } from './ui/sauvegarde.js';
@@ -45,7 +47,8 @@ if (reglagesModifies()) {
   document.body.appendChild(bandeau);
 }
 
-const toile = document.getElementById('toile');
+const $ = (id) => document.getElementById(id);
+const toile = $('toile');
 const vue = new Vue(toile);
 // Pièces d'or qui filent vers le compteur (spec 012) : position du compteur sur la toile, et pulsation à l'arrivée.
 vue.cibleOr = () => {
@@ -78,6 +81,7 @@ musique.vivaldi = progression.vivaldi;
 vue.reduits = progression.effetsReduits;
 vue.barres = progression.barresVie;
 let ecran = 'titre';
+let lancement = 0;             // une partie qui attend ses décors est abandonnée si l'on a changé d'écran entre-temps
 let vitesse = 1, enPause = false, reste = 0, avant = performance.now(), finMontree = false;
 const ui = {
   construction: null, fantome: null, selection: null, pouvoir: null, visee: null,
@@ -99,9 +103,18 @@ const interfaceJeu = new Interface({
   volume: (voie, v) => { if (voie === 'musique') son.volMusique = progression.volMusique = v; else son.volEffets = progression.volEffets = v; son.appliquer(); enregistrer(progression); },
   essaiSon: () => son.jouer('piece'),
   vivaldi: () => { progression.vivaldi = !progression.vivaldi; musique.regler(progression.vivaldi); enregistrer(progression); afficherCartes(); son.jouer('clic'); },
-  recommencer: () => partie && interfaceJeu.question('Recommencer la partie depuis la vague 1 ?', () => commencer(idCarte, true, courseActuelle)),
-  menu: () => (partie && !partie.fin ? interfaceJeu.question('Quitter la partie et revenir aux cartes ?', () => montrer('cartes')) : montrer('cartes')),
-  ecran: montrer, carte: (id) => commencer(id), rejouer: () => commencer(idCarte, !!courseActuelle.fantome, courseActuelle),
+  recommencer: () => partie && !deux.invite && interfaceJeu.question('Recommencer la partie depuis la vague 1 ?', () => commencer(idCarte, true, courseActuelle)),
+  menu: () => {
+    const vers = () => (deux.invite ? quitterDeux() : montrer('cartes'));
+    if (partie && !partie.fin) interfaceJeu.question(deux.invite ? 'Quitter la partie à deux ?' : 'Quitter la partie et revenir aux cartes ?', vers);
+    else vers();
+  },
+  ecran: (nom) => {
+    if (!deux.actif) return montrer(nom);
+    if (deux.invite) return quitterDeux();
+    if (nom === 'titre') return interfaceJeu.question('Quitter le jeu à deux ?', quitterDeux);
+    montrer(nom);
+  }, carte: (id) => commencer(id), rejouer: () => commencer(idCarte, !!courseActuelle.fantome, courseActuelle),
   enfant: (v) => { progression.enfant = v; progression.ageRepondu = true; enregistrer(progression); son.jouer('clic'); },
   difficulte: (d) => { if (!difficulteOuverte(progression, d)) return; progression.difficulte = d; enregistrer(progression); afficherCartes(); son.jouer('clic'); },
   mode: (m) => { mode = m; afficherCartes(); son.jouer('clic'); },
@@ -126,15 +139,15 @@ const interfaceJeu = new Interface({
   classement: () => { ui.classement = !ui.classement; son.jouer('clic'); },
   niveauPose: (v) => { if (['1', 'a', 'b'].includes(v)) { ui.niveauPose = v; son.jouer('clic'); } },
   choisirTour: (id) => { ui.selection = id; ui.construction = null; son.jouer('clic'); },
-  ameliorer: (variante) => { const r = partie && ameliorer(partie, ui.selection, variante); if (r && !r.ok) son.jouer('erreur'); },
-  vendre: () => { const r = partie && vendre(partie, ui.selection); if (r && r.ok && !r.prevu) ui.selection = null; },
+  ameliorer: (variante) => { const id = ui.selection; ordre({ type: 'ameliorer', id, variante }, () => ameliorer(partie, id, variante), (r) => { if (!r.ok) son.jouer('erreur'); }); },
+  vendre: () => { const id = ui.selection; ordre({ type: 'vendre', id }, () => vendre(partie, id), (r) => { if (r.ok && !r.prevu && ui.selection === id) ui.selection = null; }); },
   annulerVente: () => {
     const t = partie && partie.tours.find((x) => x.id === ui.selection);
     if (t && !annulerPrevu(partie, t.c, t.r).ok) { son.jouer('erreur'); vue.texte(t.x, t.y - 30, 'Le passage serait bouché', '#ff8a7a'); }
   },
-  cibler: (m) => { if (partie) { cibler(partie, ui.selection, m); son.jouer('clic'); } },
+  cibler: (m) => { const id = ui.selection; ordre({ type: 'cibler', id, mode: m }, () => cibler(partie, id, m), () => son.jouer('clic')); },
   deplacer: () => { ui.deplacer = ui.deplacer === ui.selection ? null : ui.selection; son.jouer('clic'); },
-  talent: (talent) => { const r = partie && choisirTalent(partie, ui.selection, talent); son.jouer(r && r.ok ? 'clic' : 'erreur'); },
+  talent: (talent) => { const id = ui.selection; ordre({ type: 'talent', id, talent }, () => choisirTalent(partie, id, talent), (r) => son.jouer(r.ok ? 'clic' : 'erreur')); },
   pouvoirTour: () => pouvoirDeTour(),
 });
 
@@ -145,12 +158,44 @@ const hallUi = new HallUi({
   son: (nom) => son.jouer(nom),
 });
 
-// Jouer à deux (spec 027) : src/ui/salon.js parle au serveur de salons.
-new SalonUi({
+// Jouer à deux (spec 027) : src/ui/salon.js parle au serveur de salons, src/ui/deux.js mène la partie à deux.
+const salonUi = new SalonUi({
   progression: () => progression,
   retenir: (changements) => { Object.assign(progression, changements); enregistrer(progression); },
   son: (nom) => son.jouer(nom),
+  bloque: () => (reglagesModifies() ? 'Réglages d’essai actifs (admin.html) : pas de jeu à deux.' : null),
+  ensemble: (hote, autre) => {
+    const enCours = hote && deux.interrompue && deux.partie && partie === deux.partie && !partie.fin;
+    deux.relier(hote, autre);
+    document.body.classList.toggle('adeux', true);
+    document.body.classList.toggle('invite', !hote);
+    $('b-fin-cartes').textContent = hote ? 'Cartes' : 'Quitter';
+    if (!hote) return;   // l'invité attend la carte
+    salonUi.cacher();
+    if (enCours) deux.commencer(partie);   // un invité est revenu : la partie reprend, en pause
+    else montrer('cartes');
+  },
+  message: (d) => deux.recevoir(d),
+  parti: () => { if (deux.partie) deux.interrompre(); else if (ecran === 'cartes') montrer('titre'); },
+  rompu: () => finDeux(),
+  quitte: () => finDeux(),
 });
+const deux = new Deux({
+  relayer: (texte) => salonUi.relayer(texte),
+  demarrer: (p) => { salonUi.cacher(); commencerRecu(p); },
+  attendre: () => { montrer('titre'); salonUi.montrer(); },
+  refuser: (message) => salonUi.finir(message),
+});
+
+/** Le jeu à deux s'arrête : retour à l'écran titre, sans partie. */
+function finDeux() {
+  if (!deux.actif) return;
+  deux.oublier();
+  document.body.classList.remove('adeux', 'invite');
+  $('b-fin-cartes').textContent = 'Cartes';
+  mode = 'campagne';
+  montrer('titre');
+}
 
 // Éditeur de cartes (spec 026, lot 9) : une carte créée se joue comme une carte aléatoire, jamais classée.
 const editeurUi = new EditeurUi({
@@ -170,9 +215,27 @@ async function decorsDe(id) {
   return decors[id] || (decors[id] = await chargerDecors(id));
 }
 
+/**
+ * Un geste du joueur : seul, il s'applique tout de suite (`direct`) ; à deux, il passe par l'hôte. Dans les deux cas
+ * `suite(reponse)` donne le retour à l'écran.
+ */
+function ordre(geste, direct, suite = () => {}) {
+  if (!partie) return;
+  if (!deux.actif) return suite(direct());
+  const jouee = partie;
+  deux.ordre(geste, (r) => { if (partie === jouee) suite(r); });
+}
+
+/** Le joueur quitte le salon de lui-même. */
+function quitterDeux() {
+  salonUi.fermer();
+  finDeux();
+}
+
 function montrer(nom) {
   ecran = nom;
-  if (nom !== 'jeu') { partie = null; ui.classement = false; ui.selection = null; ui.construction = null; enPause = false; ui.aide = null; }
+  lancement++;
+  if (nom !== 'jeu') { partie = null; ui.classement = false; ui.selection = null; ui.construction = null; enPause = false; ui.aide = null; deux.quitterPartie(); }
   interfaceJeu.montrerEcran(nom);
   if (nom === 'cartes') afficherCartes();
 }
@@ -206,7 +269,8 @@ function afficherCartes() {
     laby.graine = numeroAuHasard();
     vignetteLabyrinthe().then((v) => { laby.vignette = v; afficherCartes(); });
   }
-  interfaceJeu.listeCartes(CARTES, vignette, progression, mode, alea, laby, mutateurs, mode === 'defi' ? defiDuJour() : null);
+  if (deux.actif && mode !== 'aleatoire') mode = 'campagne';   // à deux : les autres modes au lot 5
+  interfaceJeu.listeCartes(CARTES, vignette, progression, mode, alea, laby, mutateurs, mode === 'defi' ? defiDuJour() : null, deux.actif ? deux.autre : null);
   interfaceJeu.majVivaldi(progression.vivaldi);
 }
 
@@ -256,15 +320,37 @@ async function commencer(id, memeTerrain = false, course = {}) {
   if (maze && !memeTerrain) laby.graine = numeroAuHasard();
   if (fantome && maze) laby.graine = fantome.carte.def.graine;
   if (maze) { laby.vignette = null; mode = 'labyrinthe'; }
+  const jeton = ++lancement;
   const d = await decorsDe(maze ? 'prairie' : typeof id === 'object' ? id.id : id);
-  partie = fantome || (id.defi ? nouvellePartieDefi(id.defi)   // le défi impose sa difficulté, ses tours et ses mutateurs
-    : nouvellePartie(id, progression.difficulte, { bossRush: !maze && typeof id !== 'object' && mode === 'bossrush' && progression.infiniOuvert, infini: !maze && typeof id !== 'object' && mode === 'infini' && progression.infiniOuvert, graine: laby.graine, mutateurs, course: course.labyrinthe }));
-  vue.preparer(partie.carte, d);
-  Object.assign(ui, { construction: null, fantome: null, selection: null, pouvoir: null, visee: null, verrou: null, aide: null });
+  if (jeton !== lancement) return;
+  const neuve = fantome || (id.defi ? nouvellePartieDefi(id.defi)   // le défi impose sa difficulté, ses tours et ses mutateurs
+    : nouvellePartie(id, progression.difficulte, { bossRush: !maze && typeof id !== 'object' && mode === 'bossrush' && progression.infiniOuvert, infini: !maze && typeof id !== 'object' && mode === 'infini' && progression.infiniOuvert, graine: laby.graine, mutateurs: deux.actif ? [] : mutateurs, course: course.labyrinthe }));
+  if (deux.actif && !entreePartie(neuve)) return;   // mode pas encore jouable à deux
+  entrer(neuve, d);
+  if (deux.actif) deux.commencer(neuve);
+}
+
+/** Affiche la partie `neuve` et remet les commandes à zéro. */
+function entrer(neuve, decor) {
+  partie = neuve;
+  vue.preparer(partie.carte, decor);
+  Object.assign(ui, { construction: null, fantome: null, selection: null, pouvoir: null, visee: null, verrou: null, viseTour: null, deplacer: null, aide: null });
   vitesse = 1; enPause = false; reste = 0; finMontree = false;
   interfaceJeu.signature = '';
   ecran = 'jeu';
   interfaceJeu.montrerEcran('jeu');
+}
+
+/** Invité : la partie envoyée par l'hôte commence. */
+async function commencerRecu(p) {
+  montrer('titre');
+  const jeton = lancement;
+  const theme = p.carte.def.id;
+  const d = await decorsDe(theme);
+  if (jeton !== lancement || deux.partie !== p) return;
+  idCarte = p.carte.def.aleatoire ? p.carte.def : theme;
+  courseActuelle = {};
+  entrer(p, d);
 }
 
 function construire(sorte) {
@@ -277,16 +363,17 @@ function construire(sorte) {
 }
 
 function appel() {
-  if (partie) appelerVague(partie);
+  ordre({ type: 'pret', oui: deux.pretOui() }, () => appelerVague(partie));
 }
 
 function basculerPause() {
   if (!partie || partie.fin) return;
-  enPause = !enPause;
+  ordre({ type: 'pause', oui: deux.coop.pause === null }, () => { enPause = !enPause; return { ok: true }; });
 }
 
 function changerVitesse() {
-  vitesse = vitesse === 3 ? 1 : vitesse + 1;
+  if (!partie) return;
+  ordre({ type: 'vitesse', v: deux.vitesseVoulue() }, () => { vitesse = vitesse === 3 ? 1 : vitesse + 1; return { ok: true }; });
 }
 
 function basculerEffets() {
@@ -313,6 +400,7 @@ function basculerSon() {
 function bilanPartie(s) {
   const bilan = { etoiles: s.labyrinthe ? 0 : etoilesPartie(s), nouvelles: [], infini: false, record: false };
   if (reglagesModifies()) return bilan;   // spec 025 : chiffres d'essai, rien n'est enregistré
+  if (deux.actif) return { ...bilan, note: 'À deux : ni record ni déblocage pour l’instant.' };   // spec 027 : lot 6
   if (s.courseLaby) { bilan.etoiles = 0; return bilan; }   // course de labyrinthe : aucun record
   if (s.defi) {   // spec 026, lot 6 : ni étoiles ni autres records, seulement le meilleur score de la semaine
     const r = enregistrerDefi(progression, s.defi, scoreDefi(s));
@@ -391,13 +479,20 @@ function pointSous(e) {
   return { x, y, c: Math.floor(x / T), r: Math.floor(y / T) };
 }
 
-/** Lance le pouvoir choisi au point visé ; renvoie vrai s'il est parti. */
+/** Un point de la carte, ramené dans ses bords. */
+const dansCarte = (v) => ({ x: Math.max(0, Math.min(W, v.x)), y: Math.max(0, Math.min(H, v.y)) });
+
+/** Lance le pouvoir choisi au point visé. */
 function lancerPouvoir(v) {
-  const res = ui.pouvoir === 'meteores' ? lancerMeteores(partie, v.x, v.y) : appelerRenforts(partie, v.c, v.r);
-  if (res.ok) { ui.pouvoir = null; ui.visee = null; return true; }
-  son.jouer('erreur');
-  vue.texte(v.x, v.y - 10, res.raison === 'place' ? 'Sur le chemin seulement' : 'Pas encore prêt', '#ff8a7a');
-  return false;
+  const nom = ui.pouvoir;
+  const meteores = nom === 'meteores';
+  ordre(meteores ? { type: 'meteores', ...dansCarte(v) } : { type: 'renforts', c: v.c, r: v.r },
+    () => (meteores ? lancerMeteores(partie, v.x, v.y) : appelerRenforts(partie, v.c, v.r)),
+    (res) => {
+      if (res.ok) { if (ui.pouvoir === nom) { ui.pouvoir = null; ui.visee = null; } return; }
+      son.jouer('erreur');
+      vue.texte(v.x, v.y - 10, res.raison === 'place' ? 'Sur le chemin seulement' : 'Pas encore prêt', '#ff8a7a');
+    });
 }
 
 toile.addEventListener('pointermove', (e) => {
@@ -426,18 +521,23 @@ function batir(c, r, serie) {
   const mur = ui.construction === 'mur';
   // L'outil Mur retire un mur déjà là (ou annule un mur prévu) : on dessine et on gomme avec le même outil.
   if (mur && (partie.labyrinthe.murs.has(cleCase(c, r)) || partie.labyrinthe.prevus.some((p) => p.c === c && p.r === r && p.type === 'poseMur'))) { retirer(c, r); return; }
-  const res = mur ? poserMur(partie, c, r) : ui.niveauPose === '1' ? poser(partie, ui.construction, c, r) : poserEvoluee(partie, ui.construction, c, r, ui.niveauPose);
-  if (res.ok) {
-    if (res.prevu) { son.jouer('clic'); vue.texte(c * T + T / 2, r * T - 6, 'Prévu', '#8fe0ff'); }
-    if ((serie || mur) && partie.or >= prixDe(ui.construction)) ui.fantome = mobile.actif ? null : ui.fantome;
-    else {
-      if (serie || mur) vue.texte(c * T + T / 2, r * T - 22, 'Pas assez d’or', '#ff8a7a');
-      ui.construction = null; ui.fantome = null; ui.verrou = null;
-    }
-  } else {
-    son.jouer('erreur');
-    if (res.raison !== 'bouche') vue.texte(c * T + T / 2, r * T, res.raison === 'or' ? 'Pas assez d’or' : res.raison === 'population' ? 'Population maximale atteinte' : res.raison === 'chemin' ? 'À 2 cases du chemin au plus' : 'Impossible ici', '#ff8a7a');
-  }
+  const sorte = ui.construction, niveau = ui.niveauPose;
+  ordre(niveau === '1' ? { type: 'poser', sorte, c, r } : { type: 'poserEvoluee', sorte, c, r, variante: niveau },
+    () => (mur ? poserMur(partie, c, r) : niveau === '1' ? poser(partie, sorte, c, r) : poserEvoluee(partie, sorte, c, r, niveau)),
+    (res) => {
+      if (res.ok) {
+        if (res.prevu) { son.jouer('clic'); vue.texte(c * T + T / 2, r * T - 6, 'Prévu', '#8fe0ff'); }
+        if (ui.construction !== sorte) return;
+        if ((serie || mur) && partie.or >= prixDe(sorte)) ui.fantome = mobile.actif ? null : ui.fantome;
+        else {
+          if (serie || mur) vue.texte(c * T + T / 2, r * T - 22, 'Pas assez d’or', '#ff8a7a');
+          ui.construction = null; ui.fantome = null; ui.verrou = null;
+        }
+      } else {
+        son.jouer('erreur');
+        if (res.raison !== 'bouche') vue.texte(c * T + T / 2, r * T, res.raison === 'or' ? 'Pas assez d’or' : res.raison === 'population' ? 'Population maximale atteinte' : res.raison === 'chemin' ? 'À 2 cases du chemin au plus' : 'Impossible ici', '#ff8a7a');
+      }
+    });
 }
 
 /** Labyrinthe : retire le mur de la case, ou annule ce qui y était prévu. Renvoie vrai si la case était concernée. */
@@ -469,13 +569,14 @@ function pouvoirDeTour(point = null) {
     son.jouer('clic');
     return;
   }
-  const r = point ? activer(partie, t.id, point.x, point.y) : activer(partie, t.id);
-  if (r.ok) { ui.viseTour = null; ui.visee = null; son.jouer('clic'); }
-  else {
-    son.jouer('erreur');
-    const msg = { portee: 'Hors de portée', cible: 'Aucune cible', recharge: 'En recharge', niveau: 'Niveau 3 requis', hs: 'Hors service' }[r.raison];
-    if (msg) vue.texte(t.x, t.y - 30, msg, '#ff8a7a');
-  }
+  ordre({ type: 'activer', id: t.id, ...(point ? dansCarte(point) : {}) },
+    () => (point ? activer(partie, t.id, point.x, point.y) : activer(partie, t.id)),
+    (r) => {
+      if (r.ok) { ui.viseTour = null; ui.visee = null; son.jouer('clic'); return; }
+      son.jouer('erreur');
+      const msg = { portee: 'Hors de portée', cible: 'Aucune cible', recharge: 'En recharge', niveau: 'Niveau 3 requis', hs: 'Hors service' }[r.raison];
+      if (msg) vue.texte(t.x, t.y - 30, msg, '#ff8a7a');
+    });
 }
 
 /** Un clic ou un toucher sur la carte. */
@@ -494,9 +595,11 @@ function toucher(e) {
   if (ui.viseTour && ui.viseTour === ui.selection) { pouvoirDeTour(pointSous(e)); return; }
   ui.viseTour = null;
   if (ui.deplacer && ui.deplacer === ui.selection) {   // Garnison : « Déplacer les soldats », puis une case du chemin
-    const res = deplacerSoldats(partie, ui.deplacer, c, r);
-    if (res.ok) { ui.deplacer = null; son.jouer('clic'); }
-    else { son.jouer('erreur'); vue.texte(c * T + T / 2, r * T, 'Sur le chemin, à 2 cases de la tour', '#ff8a7a'); }
+    const id = ui.deplacer;
+    ordre({ type: 'deplacer', id, c, r }, () => deplacerSoldats(partie, id, c, r), (res) => {
+      if (res.ok) { if (ui.deplacer === id) ui.deplacer = null; son.jouer('clic'); }
+      else { son.jouer('erreur'); vue.texte(c * T + T / 2, r * T, 'Sur le chemin, à 2 cases de la tour', '#ff8a7a'); }
+    });
     return;
   }
   ui.deplacer = null;
@@ -545,7 +648,7 @@ function majConfirmation() {
 window.addEventListener('keydown', (e) => {
   son.reveiller();
   if (ecran !== 'jeu' || !partie) return;
-  if (!document.getElementById('question').hidden) return;
+  if (!document.getElementById('question').hidden || !$('deux').hidden) return;
   const rang = rangDeTouche(e);
   if (rang) { if (rang <= ORDRE_TOURS.length) construire(ORDRE_TOURS[rang - 1]); return; }
   if (partie.labyrinthe && (e.key === 'b' || e.key === 'B')) { construire('mur'); return; }
@@ -560,7 +663,9 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('pointerdown', () => son.reveiller(), { once: true });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && partie && !partie.fin) enPause = true;
+  if (deux.actif) deux.absence(document.hidden);
+  if (!document.hidden || !partie || partie.fin) return;
+  ordre({ type: 'pause', oui: true }, () => { enPause = true; return { ok: true }; });
 });
 
 // ---------------------------------------------------------------- taille de la carte à l'écran
@@ -615,7 +720,10 @@ function boucle(maintenant) {
   const dtReel = Math.min(0.05, (maintenant - avant) / 1000);
   avant = maintenant;
   let dtJeu = 0;
-  if (partie && ecran === 'jeu' && !enPause && !partie.fin) {
+  if (deux.actif && partie) { vitesse = deux.coop.vitesse; enPause = deux.enPause; }
+  if (deux.invite) {   // spec 027 : l'invité ne calcule pas, il lisse ce qu'il reçoit
+    if (partie && ecran === 'jeu' && !enPause && !partie.fin) { dtJeu = dtReel * vitesse; lisser(partie, dtJeu); }
+  } else if (partie && ecran === 'jeu' && !enPause && !partie.fin) {
     reste += dtReel * vitesse;
     let n = 0;
     while (reste >= DT && n < 12) { avancer(partie); reste -= DT; dtJeu += DT; n++; }
@@ -623,6 +731,7 @@ function boucle(maintenant) {
   }
   if (partie) {
     const evs = partie.evenements.splice(0);
+    deux.noter(evs);
     vue.evenements(evs);
     if (evs.some((e) => e.type === 'aTerre')) {   // labyrinthe : le cœur bat à chaque vie gagnée
       const c = document.getElementById('vies').parentElement;
@@ -640,6 +749,7 @@ function boucle(maintenant) {
       setTimeout(() => {
         if (!partie || !partie.fin) return;
         interfaceJeu.fin(partie, bilan);
+        if (deux.actif) return;   // spec 027 : ni course ni hall pour une partie à deux (hall au lot 6)
         courseUi.fin(partie, !reglagesModifies());
         // Un fantôme peut ramener le défi d'une semaine passée : celui-là ne se propose pas au hall.
         if (!reglagesModifies() && !(partie.fantome && partie.defi && partie.defi !== defiDuJour().regles.semaine)) hallUi.proposer(partie, idCarte);
@@ -647,8 +757,9 @@ function boucle(maintenant) {
     }
   }
   const dtEffets = enPause ? 0 : partie && !partie.fin ? dtJeu : dtReel;
+  deux.tic(maintenant);
   vue.dessiner(partie || apercu, partie ? ui : { construction: null, selection: null }, dtEffets);
-  interfaceJeu.maj(partie || apercu, ui, { vitesse, pause: enPause, son: son.actif, reduits: vue.reduits, barres: vue.barres });
+  interfaceJeu.maj(partie || apercu, ui, { vitesse, pause: enPause, son: son.actif, reduits: vue.reduits, barres: vue.barres, deux: deux.actif && partie ? deux.affichage() : null });
   courseUi.maj(ecran === 'jeu' ? partie : null);
   majAide();
   majConfirmation();
@@ -703,6 +814,6 @@ fetch('version.json', { cache: 'no-store' })
   if (params.has('graine')) laby.graine = Number(params.get('graine')) || 1;
   if (params.has('jouer')) await commencer(params.get('jouer') || 'prairie', params.has('graine'));
   else montrer('titre');
-  if (params.has('test')) window.td = { musique, mobile,  partie: () => partie, ui, vue, poser, poserMur, vendreMur, appelerVague, avancer, commencer };
+  if (params.has('test')) window.td = { musique, mobile, deux,  partie: () => partie, ui, vue, poser, poserMur, vendreMur, appelerVague, avancer, commencer };
   requestAnimationFrame(boucle);
 })();

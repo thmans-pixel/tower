@@ -125,3 +125,10 @@ Fait : spec validée (PR #68) ; lot 1 codé (tools/salon/, src/ui/salon.js) ; re
 Fichiers : tools/salon/, src/ui/salon.js, index.html, tools/hall/hall.py (clé IPv6 /64), tools/serveur.py, mettre-a-jour.sh, spec 027.
 Piège : npm test sous Node 16 demande le contournement structuredClone ; 8030 sera le VRAI service (essais : SALON_PORT=8040).
 Prochaine étape : fusion, mise en ligne, `sudo bash /var/lib/tower/source/tools/salon/installer.sh`, essai à deux, puis lot 2.
+
+## 2026-12-03 — thnas — spec 027 lot 2 : partie à deux, bourse commune
+Fait : coop.js, instantane.js, deux.js ; gestes de l'invité, « Prêt », pause, vitesse à deux ; campagne et cartes aléatoires.
+État : partiel (npm test 30/30, partie complète entre deux navigateurs sans écran ; critères 1 et 5 à essayer sur deux appareils) ; committé, non poussé.
+Fichiers : src/sim/coop.js, src/sim/instantane.js, src/ui/deux.js, src/ui/salon.js, src/main.js, tests/coop.test.js, spec 027.
+Piège : provisoire jusqu'aux lots 4 et 6 : liaison de l'hôte coupée = partie perdue ; à deux ni record ni déblocage ; serveurs inchangés.
+Prochaine étape : PR, fusion, mise en ligne, essai à deux appareils ; puis lot 3 (chacun sa bourse).

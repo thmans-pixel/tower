@@ -51,6 +51,7 @@
       <aside id="panneau" hidden></aside>
       <aside id="classement" hidden></aside>
       <div id="pause" hidden>Pause</div>
+      <div id="avis-deux" role="status" hidden></div>
       <div id="aide-case" role="tooltip" hidden></div>
       <div id="fantome" hidden></div>
       <div id="barre-boss" hidden><span id="nom-boss"></span><div class="jauge"><i id="jauge-boss"></i></div></div>
@@ -93,6 +94,7 @@
 <section id="ecran-cartes" class="ecran" hidden>
   <div class="carton large">
     <h2>Choisissez une carte</h2>
+    <p id="bandeau-deux" class="nouveau" hidden></p>
     <label class="case-enfant"><input type="checkbox" id="case-enfant"> Je suis un enfant (moins de 15 ans)<small>Tes résultats iront dans le classement des enfants. Tu choisis ton pseudo, sans vrai prénom ni nom.</small></label>
     <div id="choix-mode" class="difficultes" role="group" aria-label="Mode de jeu" hidden></div>
     <div id="choix-difficulte" class="difficultes" role="group" aria-label="Difficulté"></div>
@@ -186,7 +188,7 @@
     <p id="deux-attente" hidden>Demande envoyée : on attend l’accord du créateur de la partie.</p>
     <div id="deux-ensemble" hidden>
       <p id="deux-avec" class="nouveau"></p>
-      <p class="alea-note">La partie à deux arrive à la prochaine mise à jour.</p>
+      <p id="deux-choix" class="alea-note"></p>
     </div>
     <p id="deux-message" class="alea-note" aria-live="polite"></p>
     <div class="rangee"><button id="b-deux-fermer" class="petit">Fermer</button></div>
