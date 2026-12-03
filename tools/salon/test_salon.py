@@ -333,6 +333,25 @@ class Salons(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(m['raison'], 'prenom')
         self.assertTrue(await h.silence())   # l'hôte ne voit jamais un pseudo refusé
 
+    async def test_invitation_a_se_contacter_refusee_a_tous(self):
+        c = await self.client()
+        c.dire(t='creer', pseudo='Ajoute mon snap', enfant=False)
+        self.assertEqual((await c.lire())['raison'], 'pseudo')
+
+    async def test_le_filtre_protege_l_enfant_qui_lit(self):
+        h, code = await self.hote(pseudo='Renard Bleu 27', enfant=True)   # hôte enfant, invité qui se dit adulte
+        _, m = await self.demander(code, pseudo='Leo Martin')
+        self.assertEqual(m['raison'], 'ensemble')
+        self.assertTrue(await h.silence())
+        _, m = await self.demander(code, pseudo='Gros Dragon')
+        self.assertEqual(m['t'], 'attente')
+        h, code = await self.hote(pseudo='Leo Martin', ip='10.7.0.1')     # hôte adulte, invité enfant
+        _, m = await self.demander(code, pseudo='Renard Bleu 27', enfant=True)
+        self.assertEqual(m['raison'], 'ensemble')
+        self.assertTrue(await h.silence())
+        _, m = await self.demander(code, pseudo='Paul Durand')            # entre adultes : permis
+        self.assertEqual(m['t'], 'attente')
+
     # critère 3
     async def test_rien_sur_le_disque(self):
         ecritures = []

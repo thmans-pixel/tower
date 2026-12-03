@@ -179,7 +179,8 @@ class Relais:
         if enfant:
             erreur = regles_hall.pseudo_enfant_erreur(pseudo)
         else:
-            erreur = None if regles_hall.pseudo_adulte_ok(pseudo) else 'pseudo'
+            ok = regles_hall.pseudo_adulte_ok(pseudo) and not regles_hall.invite_contact(pseudo)   # pour tous, à deux
+            erreur = None if ok else 'pseudo'
         if erreur:
             joueur.erreur(erreur, 'Pas de vrai prénom ni de nom.' if erreur == 'prenom' else 'Ce pseudo n’est pas accepté.')
             return True
@@ -215,6 +216,12 @@ class Relais:
             return joueur.erreur('code', 'Aucune partie avec ce code.')
         if salon.invite is not None:
             return joueur.erreur('complet', 'Cette partie a déjà deux joueurs.')
+        # Le filtre protège celui qui lit : avec un enfant, les deux pseudos suivent les règles des enfants, avant tout
+        # affichage. Le message ne dit ni lequel gêne, ni qui est un enfant.
+        hote = salon.hote
+        if (hote.enfant or joueur.enfant) and any(regles_hall.pseudo_enfant_erreur(p) for p in (hote.pseudo, joueur.pseudo)):
+            return joueur.erreur('ensemble', 'Pseudo refusé pour cette partie : les deux joueurs doivent en prendre un '
+                                             'sans prénom ni nom.')
         salon.invite, salon.accepte = joueur, False
         salon.n += 1
         joueur.role, joueur.salon = 'invite', salon
